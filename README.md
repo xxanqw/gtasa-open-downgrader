@@ -6,7 +6,7 @@ Downgrade GTA San Andreas, install community fixes, and manage multiplayer clien
 
 ## Download
 
-**[Get v0.3.1](https://github.com/xxanqw/gtasa-open-downgrader/releases/latest)** · [Release notes](docs/releases/v0.3.1.md) · [Steam launcher v5](https://github.com/xxanqw/gtasa-open-downgrader/releases/tag/launcher-5)
+**[Get v0.3.2](https://github.com/xxanqw/gtasa-open-downgrader/releases/latest)** · [Release notes](docs/releases/v0.3.2.md) · [Steam launcher v5](https://github.com/xxanqw/gtasa-open-downgrader/releases/tag/launcher-5)
 
 | Platform | Online | Offline |
 | --- | --- | --- |
@@ -14,6 +14,29 @@ Downgrade GTA San Andreas, install community fixes, and manage multiplayer clien
 | Linux x64 | `gtasa-open-downgrader-linux.AppImage` | `gtasa-open-downgrader-linux-offline.AppImage` |
 
 Offline builds include patches. Mods, multiplayer clients, and updates still need internet access.
+
+## Package managers
+
+### Linux
+
+| Package manager | Install | Update |
+| --- | --- | --- |
+| AM | `am -i gtasa-open-downgrader` | `am -u gtasa-open-downgrader` |
+| AppMan | `appman -i gtasa-open-downgrader` | `appman -u gtasa-open-downgrader` |
+| pacman | `sudo pacman -U <package-file>` | `sudo pacman -U <newer-package-file>` |
+| AUR (stable) | `yay -S gtasa-open-downgrader-bin` | `yay -Syu` |
+| AUR (development) | `yay -S gtasa-open-downgrader-git` | `yay -Syu --devel` |
+
+### Windows (Scoop)
+
+```powershell
+scoop bucket add xxanqw https://github.com/xxanqw/scoop-bucket
+scoop install xxanqw/gtasa-open-downgrader
+```
+
+```powershell
+scoop update gtasa-open-downgrader
+```
 
 ## Quick start
 

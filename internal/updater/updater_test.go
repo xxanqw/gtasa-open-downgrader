@@ -39,7 +39,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
 
-func TestCheckVerifiesServiceBeforeReadingManagedRelease(t *testing.T) {
+func TestReleaseSourceVerifiesServiceBeforeReadingManagedRelease(t *testing.T) {
 	var requests []string
 	client := &download.Client{HTTP: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		requests = append(requests, request.Method+" "+request.URL.String())
@@ -50,33 +50,37 @@ func TestCheckVerifiesServiceBeforeReadingManagedRelease(t *testing.T) {
 				t.Fatalf("health check used %s", request.Method)
 			}
 		case service.LatestReleaseURL:
-			body = `{"tag_name":"v9.8.7","assets":[]}`
+			body = `{"tag_name":"v9.8.7","assets":[{"name":"gtasa-open-downgrader-linux.AppImage","browser_download_url":"https://example.com/downgrader","digest":"sha256:example","size":100}]}`
 		default:
 			t.Fatalf("unexpected update request: %s", request.URL)
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
 	})}}
-	release, err := Check(context.Background(), client)
+	var source Source = ReleaseSource{Client: client}
+	release, err := source.Latest(context.Background(), Build{OS: "linux", AppImage: true})
 	if err != nil || release.Tag != "v9.8.7" {
 		t.Fatalf("managed update check failed: %+v, %v", release, err)
 	}
 	if len(requests) != 2 || !strings.HasPrefix(requests[0], "HEAD ") || !strings.HasPrefix(requests[1], "GET ") {
 		t.Fatalf("unexpected update sequence: %v", requests)
 	}
+	if a := release.Asset; a == nil || a.URL != "https://example.com/downgrader" || a.Digest != "sha256:example" || a.Size != 100 {
+		t.Fatalf("unexpected AppImage asset: %+v", a)
+	}
 }
 func TestExactPlatformAndVariantSelection(t *testing.T) {
-	r := Release{Assets: []Asset{{Name: "gtasa-open-downgrader-windows-offline.exe"}, {Name: "gtasa-open-downgrader-windows.exe"}, {Name: "gtasa-open-downgrader-linux-offline.AppImage"}, {Name: "gtasa-open-downgrader-linux.AppImage"}, {Name: "gtasa-open-downgrader-linux"}}}
+	assets := []Asset{{Name: "gtasa-open-downgrader-windows-offline.exe"}, {Name: "gtasa-open-downgrader-windows.exe"}, {Name: "gtasa-open-downgrader-linux-offline.AppImage"}, {Name: "gtasa-open-downgrader-linux.AppImage"}, {Name: "gtasa-open-downgrader-linux"}, {Name: "gtasa-open-downgrader-linux-x86_64.tar.gz"}}
 	for _, c := range []struct {
 		system            string
 		offline, appimage bool
 		want              string
 	}{{"windows", false, false, "gtasa-open-downgrader-windows.exe"}, {"windows", true, false, "gtasa-open-downgrader-windows-offline.exe"}, {"linux", true, true, "gtasa-open-downgrader-linux-offline.AppImage"}, {"linux", false, false, "gtasa-open-downgrader-linux"}} {
-		a, ok := Select(r, c.system, c.offline, c.appimage)
-		if !ok || a.Name != c.want {
+		a := selectReleaseAsset(assets, Build{OS: c.system, Offline: c.offline, AppImage: c.appimage})
+		if a == nil || a.Name != c.want {
 			t.Fatal(a, c)
 		}
 	}
-	if _, ok := Select(Release{Assets: []Asset{{Name: "gtasa-open-downgrader-windows-offline.exe"}}}, "windows", false, false); ok {
+	if a := selectReleaseAsset([]Asset{{Name: "gtasa-open-downgrader-windows-offline.exe"}}, Build{OS: "windows"}); a != nil {
 		t.Fatal("fell back to wrong variant")
 	}
 }

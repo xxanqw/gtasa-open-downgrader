@@ -6,9 +6,34 @@ Development and stable releases use `main`. The `v0.2.3` branch preserves the fi
 
 1. Update the default version in `internal/updater/updater.go`, `scripts/build.sh`, `scripts/build.ps1`, and `FyneApp.toml`.
 2. Write `docs/releases/vX.Y.Z.md`, complete [the checks](development.md#checks), and merge into `main`.
-3. Push the matching `vX.Y.Z` tag. The tag workflow validates the official patches and builds Windows and Linux online/offline distributions, notices, and checksums.
+3. Push the matching `vX.Y.Z` tag. The tag workflow validates the official patches and builds Windows and Linux online/offline distributions, the x86-64 Arch package, notices, and checksums.
 4. Wait for every build and publishing job to succeed. A stable `vX.Y.Z` release is non-prerelease and becomes GitHub's Latest release. Tags such as `vX.Y.Z-rc.N` remain prereleases and never become Latest.
 5. Verify all release assets and both managed update channels. Refresh the update server's pinned release snapshot after publication.
+
+### Arch Linux and AUR
+
+The workflow publishes three Arch assets. The `.pkg.tar.gz` archive installs with `pacman -U`. The `.src.tar.gz` archive contains the AUR-ready `PKGBUILD` and `.SRCINFO`. Its checksum-pinned source is the `gtasa-open-downgrader-linux-x86_64.tar.gz` payload from the same release.
+
+For a local build on Arch, build the online Linux binary and the bundled launcher first, then package them from `dist/`.
+
+```sh
+export VERSION=vX.Y.Z
+bash scripts/build.sh online
+bash scripts/build-launcher.sh
+bash scripts/arch-package.sh "$VERSION"
+```
+
+The local archives are written to `dist/arch/`. After a stable GitHub release is published, the release workflow verifies the Arch source payload and syncs its recipe to `gtasa-open-downgrader-bin`. Users can install it with `yay -S gtasa-open-downgrader-bin`.
+
+The `gtasa-open-downgrader-git` recipe syncs when its packaging files change on `main` and builds both the downgrader and bundled launcher from that branch. After editing the recipe in `packaging/arch/gtasa-open-downgrader-git/`, run `makepkg --printsrcinfo > .SRCINFO` in that directory. Users can check for upstream commits with `yay -Syu --devel`.
+
+Set up a dedicated SSH key for an AUR account authorized to publish both packages. Add its public key to the account's SSH keys and save its unencrypted private key as the GitHub Actions repository secret `AUR_SSH_PRIVATE_KEY`. [AUR authentication](https://wiki.archlinux.org/title/AUR_submission_guidelines#Authentication)
+
+In GitHub Actions, **Publish AUR packages** can also run manually on `main`. Choose `git` to sync the current recipe or `bin` to sync the latest stable release once its Arch assets are available. An unchanged recipe produces no commit.
+
+### Windows and Scoop
+
+The tagged release includes `gtasa-open-downgrader-windows-scoop.zip` with the online Windows x64 app, matching Steam launcher, and license notices. After the first stable release with this bundle, the [Scoop bucket](https://github.com/xxanqw/scoop-bucket) adds the manifest on its next Excavator run. Excavator runs daily at 03:20 UTC and can be run manually for an immediate update. It uses the stable release and its SHA-256 checksum.
 
 ## Steam launcher
 

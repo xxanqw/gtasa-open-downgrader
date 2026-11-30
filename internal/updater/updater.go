@@ -17,72 +17,21 @@ import (
 	"github.com/xxanqw/gtasa-open-downgrader/internal/download"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/fsutil"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/platform"
-	"github.com/xxanqw/gtasa-open-downgrader/internal/service"
 	"golang.org/x/mod/semver"
 )
 
-var Version = "v0.3.1"
-
-type Asset struct {
-	Name   string `json:"name"`
-	URL    string `json:"browser_download_url"`
-	Digest string `json:"digest"`
-	Size   int64  `json:"size"`
-}
-type Release struct {
-	Tag    string  `json:"tag_name"`
-	URL    string  `json:"html_url"`
-	Assets []Asset `json:"assets"`
-}
+var Version = "v0.3.2"
 
 func Newer(candidate, current string) bool {
 	candidate = "v" + strings.TrimPrefix(candidate, "v")
 	current = "v" + strings.TrimPrefix(current, "v")
 	return semver.IsValid(candidate) && semver.IsValid(current) && semver.Compare(candidate, current) > 0
 }
-func Select(r Release, system string, offline, appimage bool) (Asset, bool) {
-	name := "gtasa-open-downgrader-" + system
-	if offline {
-		name += "-offline"
-	}
-	switch system {
-	case "windows":
-		name += ".exe"
-	case "linux":
-		if appimage {
-			name += ".AppImage"
-		}
-	default:
-		return Asset{}, false
-	}
-	for _, a := range r.Assets {
-		if a.Name == name {
-			return a, true
-		}
-	}
-	return Asset{}, false
-}
-func Check(ctx context.Context, c *download.Client) (Release, error) {
-	var r Release
-	health, e := c.Request(ctx, "HEAD", service.HealthURL, nil, "")
-	if e != nil {
-		return r, fmt.Errorf("update service connectivity check: %w", e)
-	}
-	health.Body.Close()
-	e = c.JSON(ctx, service.LatestReleaseURL, &r)
-	if e != nil {
-		e = fmt.Errorf("read managed update information: %w", e)
-	}
-	return r, e
-}
-func Executable() string {
-	if p := os.Getenv("APPIMAGE"); p != "" {
-		return p
-	}
-	p, _ := os.Executable()
-	return p
-}
+
 func Prepare(ctx context.Context, c *download.Client, a Asset, target string, p download.Progress) (string, error) {
+	if err := checkSelfUpdateAllowed(target); err != nil {
+		return "", err
+	}
 	f, e := os.CreateTemp(filepath.Dir(target), ".downgrader-update-*")
 	if e != nil {
 		return "", e
@@ -146,6 +95,9 @@ func Prepare(ctx context.Context, c *download.Client, a Asset, target string, p 
 // StartHelper launches a copy outside the AppImage mount / Windows locked EXE.
 // The caller must close its workers and exit after this succeeds.
 func StartHelper(ctx context.Context, staged, target string) error {
+	if err := checkSelfUpdateAllowed(target); err != nil {
+		return err
+	}
 	current, e := os.Executable()
 	if e != nil {
 		return e
@@ -180,6 +132,9 @@ func ApplyHelper(ctx context.Context, parent int, staged, target string) error {
 	defer cancel()
 	if e := platform.WaitProcess(ctx, parent); e != nil {
 		return e
+	}
+	if err := checkSelfUpdateAllowed(target); err != nil {
+		return err
 	}
 	previous := target + ".previous"
 	if _, e := os.Stat(previous); e == nil {

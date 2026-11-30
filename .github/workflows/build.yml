@@ -104,6 +104,18 @@ jobs:
           export APPIMAGETOOL="$PWD/appimagetool" APPIMAGE_RUNTIME="$PWD/runtime-x86_64"
           ./scripts/appimage.sh online
           ./scripts/appimage.sh offline
+      - name: Build the Arch package and AUR recipe
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --volume "$PWD:/work" --workdir /work archlinux:base-devel \
+            bash scripts/arch-package.sh "$VERSION"
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: downgrader-arch
+          path: dist/arch/*.tar.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: downgrader-linux
@@ -147,12 +159,15 @@ jobs:
           export CGO_ENABLED=1 CC=gcc WINDRES=windres
           ./scripts/build.sh online
           ./scripts/build.sh offline
+      - name: Package the Windows Scoop bundle
+        run: python -m zipfile -c dist/gtasa-open-downgrader-windows-scoop.zip dist/gtasa-open-downgrader-windows.exe dist/gta-sa.exe dist/THIRD-PARTY-NOTICES.zip LICENSE
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: downgrader-windows
           path: |
             dist/gtasa-open-downgrader-windows.exe
             dist/gtasa-open-downgrader-windows-offline.exe
+            dist/gtasa-open-downgrader-windows-scoop.zip
             dist/THIRD-PARTY-NOTICES.zip
           compression-level: 0
           retention-days: 1
@@ -216,8 +231,12 @@ jobs:
           sha256sum \
             gtasa-open-downgrader-linux.AppImage \
             gtasa-open-downgrader-linux-offline.AppImage \
+            gtasa-open-downgrader-linux-x86_64.tar.gz \
+            gtasa-open-downgrader-bin-*.pkg.tar.gz \
+            gtasa-open-downgrader-bin-*.src.tar.gz \
             gtasa-open-downgrader-windows.exe \
             gtasa-open-downgrader-windows-offline.exe \
+            gtasa-open-downgrader-windows-scoop.zip \
             THIRD-PARTY-NOTICES.zip > SHA256SUMS
       - uses: softprops/action-gh-release@v3.0.2
         with:
@@ -228,8 +247,12 @@ jobs:
           files: |
             dist/gtasa-open-downgrader-linux.AppImage
             dist/gtasa-open-downgrader-linux-offline.AppImage
+            dist/gtasa-open-downgrader-linux-x86_64.tar.gz
+            dist/gtasa-open-downgrader-bin-*.pkg.tar.gz
+            dist/gtasa-open-downgrader-bin-*.src.tar.gz
             dist/gtasa-open-downgrader-windows.exe
             dist/gtasa-open-downgrader-windows-offline.exe
+            dist/gtasa-open-downgrader-windows-scoop.zip
             dist/THIRD-PARTY-NOTICES.zip
             dist/SHA256SUMS
           body_path: ${{ hashFiles(format('docs/releases/{0}.md', github.ref_name)) != '' && format('docs/releases/{0}.md', github.ref_name) || '' }}
@@ -246,6 +269,16 @@ jobs:
             while read -r artifact_id; do
               gh api --method DELETE "repos/$GH_REPO/actions/artifacts/$artifact_id"
             done
+
+  publish-aur-bin:
+    needs: [metadata, publish-downgrader]
+    if: needs.metadata.outputs.kind == 'downgrader' && needs.metadata.outputs.prerelease == 'false' && github.repository == 'xxanqw/gtasa-open-downgrader'
+    uses: ./.github/workflows/aur.yml
+    with:
+      channel: bin
+      release_tag: ${{ github.ref_name }}
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
 
   publish-launcher:
     needs: [metadata, launcher]

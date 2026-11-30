@@ -83,9 +83,12 @@ func (w *Window) buildToolsPage() fyne.CanvasObject {
 	openFolder := appwidget.NewButtonWithIcon("Open folder", theme.FolderOpenIcon(), w.openDowngraderFolder)
 	openFolder.AccessibleLabel = "Open downgrader folder"
 	w.controls = append(w.controls, openFolder)
-	system = append(system,
-		utilityRow("App updates", "Check for a newer stable downgrader release.", w.updateButton),
-		utilityRow("Downgrader folder", "Open the cache containing downloaded patches and mod packages.", openFolder))
+	if instruction := w.appInstallation.UpdateInstructions; instruction != "" {
+		system = append(system, utilityRow("App updates", instruction))
+	} else {
+		system = append(system, utilityRow("App updates", "Check for a newer stable downgrader release.", w.updateButton))
+	}
+	system = append(system, utilityRow("Downgrader folder", "Open the cache containing downloaded patches and mod packages.", openFolder))
 	sections = append(sections, utilitySection("Application & system", system...))
 	return w.hubPage(sections...)
 }

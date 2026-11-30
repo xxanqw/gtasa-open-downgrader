@@ -1,0 +1,20 @@
+# Maintainer: Ivan Potiienko (xxanqw)
+pkgname=gtasa-open-downgrader-bin
+pkgver=@PKGVER@
+pkgrel=1
+pkgdesc='Downgrade GTA San Andreas and manage mods and multiplayer clients'
+arch=('x86_64')
+url='https://github.com/xxanqw/gtasa-open-downgrader'
+license=('MIT')
+depends=('glibc' 'hicolor-icon-theme' 'libglvnd' 'libx11' 'libxcursor' 'libxi'
+         'libxinerama' 'libxkbcommon' 'libxrandr' 'libxxf86vm' 'wayland' 'xz')
+provides=('gtasa-open-downgrader')
+conflicts=('gtasa-open-downgrader')
+options=('!strip' '!debug')
+source=("gtasa-open-downgrader-${pkgver}-linux-x86_64.tar.gz::$url/releases/download/@TAG@/gtasa-open-downgrader-linux-x86_64.tar.gz")
+sha256sums=('@SHA256@')
+
+package() {
+    cd "$srcdir/gtasa-open-downgrader"
+    bash packaging/arch/install-package.sh "$pkgdir" "$pkgname"
+}

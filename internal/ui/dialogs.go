@@ -94,7 +94,11 @@ func (w *Window) prompt(r promptRequest) {
 	w.nextPrompt()
 }
 func (w *Window) nextPrompt() {
-	if w.closing || w.promptActive || len(w.prompts) == 0 {
+	if w.closing || w.promptActive {
+		return
+	}
+	if len(w.prompts) == 0 {
+		w.showPendingAppUpdate()
 		return
 	}
 	r := w.prompts[0]

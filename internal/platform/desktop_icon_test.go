@@ -3,6 +3,7 @@ package platform
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -44,5 +45,42 @@ func TestDesktopIconRegistrationPreservesExistingIntegration(t *testing.T) {
 func TestDesktopRegistrationRejectsInjectedLines(t *testing.T) {
 	if err := registerDesktopIcon(t.TempDir(), "/tmp/game\nHidden=true", []byte("icon")); err == nil {
 		t.Fatal("accepted newline in executable")
+	}
+}
+
+func TestPackagedDesktopEntryStaysVisible(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("desktop integration is Linux-only")
+	}
+	userData, systemData := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_DATA_HOME", userData)
+	t.Setenv("XDG_DATA_DIRS", systemData)
+	systemApps := filepath.Join(systemData, "applications")
+	if err := os.MkdirAll(systemApps, 0755); err != nil {
+		t.Fatal(err)
+	}
+	name := DowngraderAppID + ".desktop"
+	if err := os.WriteFile(filepath.Join(systemApps, name), []byte("[Desktop Entry]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	userDesktop := filepath.Join(userData, "applications", name)
+	if err := registerDesktopIcon(userData, "/tmp/portable.AppImage", []byte("icon")); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterDesktopIcon([]byte("icon")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(userDesktop); !os.IsNotExist(err) {
+		t.Fatalf("expected generated fallback to be removed, got %v", err)
+	}
+	custom := "[Desktop Entry]\nName=My downgrader shortcut\n"
+	if err := os.WriteFile(userDesktop, []byte(custom), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterDesktopIcon([]byte("icon")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(userDesktop); err != nil || string(got) != custom {
+		t.Fatalf("custom desktop entry changed: %q, %v", got, err)
 	}
 }

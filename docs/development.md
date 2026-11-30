@@ -62,3 +62,9 @@ The `ci` tag uses Fyne's headless driver; do not use it for desktop release buil
 Actions caches only Go module downloads. Compiled objects, including embedded offline patch data, stay on the temporary runner. Only default-branch runs save the shared module cache; release tags and pull requests restore it without creating per-release copies.
 
 See [Publishing releases](releasing.md) for versioning and release checks.
+
+## App update sources
+
+Implement `updater.Source` in `internal/updater` to supply a release tag and a compatible download for the installed build. The updater handles staging, integrity checks, and replacement. Select the source when initializing the window in `internal/ui/app.go`.
+
+For packages updated by an external manager, add its install-marker check and update instructions to `packageManagers` in `internal/updater/installation.go`. Detection uses the resolved executable or AppImage directory and is also enforced before staging and replacement.

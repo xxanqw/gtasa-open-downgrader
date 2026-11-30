@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=GTA SA Open Downgrader
+Exec=gtasa-open-downgrader
+Icon=me.xxanqw.gtasa-open-downgrader
+Categories=Game;
+StartupWMClass=me.xxanqw.gtasa-open-downgrader

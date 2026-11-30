@@ -79,6 +79,9 @@ type Window struct {
 	scanPath                                        string
 	transferLabel                                   string
 	updateButton                                    *appwidget.Button
+	appInstallation                                 updater.Installation
+	updateSource                                    updater.Source
+	pendingAppUpdate                                *updater.Update
 	modLabels                                       map[string]*widget.Label
 	modDetails                                      map[string]string
 	installedMods                                   map[string]bool
@@ -324,8 +327,6 @@ func newWindow(a fyne.App, journal *applog.Journal) *Window {
 	w.install.Importance = widget.HighImportance
 	w.updateModsButton = appwidget.NewButtonWithIcon("Update mods", theme.ViewRefreshIcon(), w.updateMods)
 	w.reinstall = appwidget.NewButton("Reinstall selected", func() { w.installMods(true) })
-	updates := appwidget.NewButtonWithIcon("Check app updates", theme.ViewRefreshIcon(), func() { w.checkUpdates(true) })
-	w.updateButton = updates
 	w.cancelButton = appwidget.NewButton("Cancel", func() {
 		if w.cancel != nil {
 			w.cancel()
@@ -334,7 +335,13 @@ func newWindow(a fyne.App, journal *applog.Journal) *Window {
 		}
 	})
 	w.cancelButton.Disable()
-	w.controls = []fyne.Disableable{w.path, browse, scan, updates}
+	w.controls = []fyne.Disableable{w.path, browse, scan}
+	w.appInstallation = updater.CurrentInstallation()
+	if w.appInstallation.UpdateInstructions == "" {
+		w.updateSource = updater.ReleaseSource{Client: w.client}
+		w.updateButton = appwidget.NewButtonWithIcon("Check app updates", theme.ViewRefreshIcon(), func() { w.checkUpdates(true) })
+		w.controls = append(w.controls, w.updateButton)
+	}
 	w.modPanel = container.NewStack(w.newModTable())
 
 	w.gameHeader = container.New(layout.NewCustomPaddedLayout(10, 0, 14, 14),
@@ -534,6 +541,7 @@ func (w *Window) runOperation(title string, work func(context.Context) error, do
 			if done != nil {
 				done(err)
 			}
+			w.nextPrompt()
 		})
 	})
 }
@@ -955,8 +963,12 @@ func (w *Window) downloadPatches() {
 	})
 }
 func (w *Window) checkUpdates(manual bool) {
+	if w.updateSource == nil {
+		return
+	}
 	w.background(func(ctx context.Context) {
-		r, e := updater.Check(ctx, w.client)
+		build := updater.Build{OS: runtime.GOOS, Offline: assets.Offline, AppImage: w.appInstallation.AppImage}
+		r, e := w.updateSource.Latest(ctx, build)
 		if e != nil {
 			w.logs.Record("WARN", "App update check: "+e.Error())
 		} else {
@@ -975,36 +987,47 @@ func (w *Window) checkUpdates(manual bool) {
 				}
 				return
 			}
-			w.updateButton.SetText("Update available")
-			if w.busy {
+			w.queueAppUpdate(r)
+		})
+	})
+}
+
+func (w *Window) queueAppUpdate(update updater.Update) {
+	w.updateButton.SetText("Update available")
+	w.pendingAppUpdate = &update
+	w.nextPrompt()
+}
+
+// Updates wait for idle without blocking prompts needed by an active operation.
+func (w *Window) showPendingAppUpdate() {
+	if w.busy || w.pendingAppUpdate == nil {
+		return
+	}
+	update := *w.pendingAppUpdate
+	w.pendingAppUpdate = nil
+	if update.Asset == nil {
+		w.info("Update available", update.Tag+" is available. Download a matching build from the releases page.")
+		return
+	}
+	w.confirmAction("Update available", "Download & restart", "Download "+update.Tag+" and restart the application?", func(ok bool) {
+		if !ok {
+			return
+		}
+		var staged string
+		target := w.appInstallation.Path
+		w.run("Downloading app update", func(ctx context.Context) error {
+			var err error
+			staged, err = updater.Prepare(ctx, w.client, *update.Asset, target, func(d, t int64) { w.report("Downloading update", d, t) })
+			return err
+		}, func(err error) {
+			if err != nil {
 				return
 			}
-			a, ok := updater.Select(r, runtime.GOOS, assets.Offline, os.Getenv("APPIMAGE") != "")
-			if !ok {
-				w.info("Update available", r.Tag+" is available. Download a matching build from the releases page.")
+			if err = updater.StartHelper(context.Background(), staged, target); err != nil {
+				w.error(err)
 				return
 			}
-			w.confirmAction("Update available", "Download & restart", "Download "+r.Tag+" and restart the application?", func(ok bool) {
-				if !ok {
-					return
-				}
-				var staged string
-				target := updater.Executable()
-				w.run("Downloading app update", func(ctx context.Context) error {
-					var e error
-					staged, e = updater.Prepare(ctx, w.client, a, target, func(d, t int64) { w.report("Downloading update", d, t) })
-					return e
-				}, func(e error) {
-					if e != nil {
-						return
-					}
-					if e = updater.StartHelper(context.Background(), staged, target); e != nil {
-						w.error(e)
-						return
-					}
-					w.close()
-				})
-			})
+			w.close()
 		})
 	})
 }
