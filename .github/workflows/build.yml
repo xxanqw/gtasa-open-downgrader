@@ -78,7 +78,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-go
       - name: Install desktop and cross-compilation dependencies
-        run: sudo apt-get update && sudo apt-get install -y gcc pkg-config libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev liblzma5 mingw-w64 python3
+        run: sudo apt-get update && sudo apt-get install -y gcc pkg-config libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev liblzma5 mingw-w64 patch python3
       - name: Check Linux code and patch generator
         run: |
           test -z "$(gofmt -l cmd internal)"
@@ -98,10 +98,9 @@ jobs:
         run: |
           curl --fail --location --retry 3 -o appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
           echo 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool' | sha256sum -c -
-          curl --fail --location --retry 3 -o runtime-x86_64 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
-          echo '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime-x86_64' | sha256sum -c -
+          bash scripts/package-appimage-runtime.sh dist
           chmod +x appimagetool
-          export APPIMAGETOOL="$PWD/appimagetool" APPIMAGE_RUNTIME="$PWD/runtime-x86_64"
+          export APPIMAGETOOL="$PWD/appimagetool" APPIMAGE_RUNTIME="$PWD/dist/runtime-x86_64"
           ./scripts/appimage.sh online
           ./scripts/appimage.sh offline
       - name: Build the Arch package and AUR recipe
@@ -122,6 +121,7 @@ jobs:
           path: |
             dist/gtasa-open-downgrader-linux.AppImage
             dist/gtasa-open-downgrader-linux-offline.AppImage
+            dist/AppImage-runtime-source.tar.gz
             dist/THIRD-PARTY-NOTICES.zip
           compression-level: 0
           retention-days: 1
@@ -231,6 +231,7 @@ jobs:
           sha256sum \
             gtasa-open-downgrader-linux.AppImage \
             gtasa-open-downgrader-linux-offline.AppImage \
+            AppImage-runtime-source.tar.gz \
             gtasa-open-downgrader-linux-x86_64.tar.gz \
             gtasa-open-downgrader-bin-*.pkg.tar.gz \
             gtasa-open-downgrader-bin-*.src.tar.gz \
@@ -247,6 +248,7 @@ jobs:
           files: |
             dist/gtasa-open-downgrader-linux.AppImage
             dist/gtasa-open-downgrader-linux-offline.AppImage
+            dist/AppImage-runtime-source.tar.gz
             dist/gtasa-open-downgrader-linux-x86_64.tar.gz
             dist/gtasa-open-downgrader-bin-*.pkg.tar.gz
             dist/gtasa-open-downgrader-bin-*.src.tar.gz

@@ -6,9 +6,13 @@ Development and stable releases use `main`. The `v0.2.3` branch preserves the fi
 
 1. Update the default version in `internal/updater/updater.go`, `scripts/build.sh`, `scripts/build.ps1`, and `FyneApp.toml`.
 2. Write `docs/releases/vX.Y.Z.md`, complete [the checks](development.md#checks), and merge into `main`.
-3. Push the matching `vX.Y.Z` tag. The tag workflow validates the official patches and builds Windows and Linux online/offline distributions, the x86-64 Arch package, notices, and checksums.
+3. Push the matching `vX.Y.Z` tag. The tag workflow validates the official patches and builds Windows and Linux online/offline distributions, the AppImage runtime source bundle, the x86-64 Arch package, notices, and checksums.
 4. Wait for every build and publishing job to succeed. A stable `vX.Y.Z` release is non-prerelease and becomes GitHub's Latest release. Tags such as `vX.Y.Z-rc.N` remain prereleases and never become Latest.
 5. Verify all release assets and both managed update channels. Refresh the update server's pinned release snapshot after publication.
+
+### AppImage runtime
+
+`AppImage-runtime-source.tar.gz` accompanies both Linux AppImages and is listed in `SHA256SUMS`. It contains the patched libfuse source, the runtime and its other library sources, and a Docker build recipe with instructions for replacing the runtime in an AppImage. When changing the pinned runtime in `scripts/package-appimage-runtime.sh`, update the matching sources and verify the rebuild using the instructions inside the bundle.
 
 ### Arch Linux and AUR
 

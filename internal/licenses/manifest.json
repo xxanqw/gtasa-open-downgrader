@@ -995,6 +995,11 @@
       "sha256": "b8832d9caaa075bbbd2aef24efa09f8b7ab66a832812d88c602da0c7b4397fad"
     },
     {
+      "title": "AppImage-mimalloc-2.1.7-LICENSE.txt",
+      "source": "internal/licenses/native/AppImage-mimalloc-2.1.7-LICENSE.txt",
+      "sha256": "19c99805e7a44a34b297a75d1edea9985e300066dfc024d5c99d4236d4573b5d"
+    },
+    {
       "title": "AppImage-musl-1.2.5-COPYRIGHT.txt",
       "source": "internal/licenses/native/AppImage-musl-1.2.5-COPYRIGHT.txt",
       "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
@@ -1051,5 +1056,5 @@
     }
   ],
   "mpl_source_sha256": "95a073fdf09822e1a5f065753e7f063c6dc27ef53f1beb31f1f37c891c6a9235",
-  "notices_sha256": "006eb6598981eca823623c8c207a39fa0b3206bc020c5372230b87df471cb062"
+  "notices_sha256": "dda149b0b914be705b543b901f564d0d6312244738806a1c081f922f2c0d1f5d"
 }

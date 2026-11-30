@@ -19,11 +19,11 @@ Additional component-specific terms:
 - Go runtime/standard library and Windows MinGW/GCC runtime materials have separate notices below. GCC Runtime Library Exception terms do not change the original application's MIT license.
 
 AppImage-only components:
-AppImage type2-runtime 20251108 has its own MIT license and statically linked musl, libfuse, squashfuse, zstd and zlib components. The upstream build pins libfuse 3.15.0 (LGPL-2.1) and squashfuse 0.5.2; Alpine supplies musl/zstd/zlib. License texts are included below. The copies of musl/zstd/zlib notices are references for the pinned runtime's build baseline, not certification of an arbitrary replacement runtime.
+AppImage type2-runtime 20251108 has its own MIT license and statically linked musl, libfuse 3.15.0 (LGPL-2.1), squashfuse 0.5.2, zstd 1.5.6, zlib 1.3.1 and mimalloc 2.1.7. License texts are included below.
 Runtime source and build instructions:
 https://github.com/AppImage/type2-runtime/tree/20251108
 https://github.com/AppImage/type2-runtime/blob/20251108/scripts/common/install-dependencies.sh
-The libfuse source must include the runtime's patches/libfuse/mount.c.diff modification. Static LGPL distribution also requires suitable corresponding source/relinking materials; license text alone does not satisfy that obligation. Exact release source/relinking arrangements must be verified before publishing an AppImage.
+Download AppImage-runtime-source.tar.gz from the same GitHub release as the AppImage. It contains the runtime source, libfuse with the mount.c.diff patch applied, the other bundled library sources, and instructions to rebuild and replace the runtime using Alpine's musl toolchain.
 liblzma is copied separately when packaging the AppImage; the reviewed host version uses 0BSD. Host graphics libraries and drivers are not part of the bare application binaries.
 
 PROVENANCE ITEMS NOT RESOLVED BY THESE NOTICES

@@ -17,8 +17,6 @@ cp "dist/$name" "$appdir/usr/bin/$name"
 cp dist/gta-sa.exe "$appdir/usr/libexec/gta-sa.exe"
 python3 scripts/generate-notices.py --check --package dist/THIRD-PARTY-NOTICES.zip
 cp internal/licenses/NOTICES.txt internal/licenses/manifest.json internal/licenses/native-sources.json internal/licenses/scope.txt internal/licenses/golang-lru-v2-v2.0.7-source.zip "$appdir/usr/share/licenses/gtasa-open-downgrader/"
-# Notices are not a substitute for the pinned static runtime's LGPL source and
-# relinking materials. Verify those separately before publishing an AppImage.
 cp internal/assets/icon.png "$appdir/gtasa-open-downgrader.png"
 cp internal/assets/icon.png "$appdir/usr/share/icons/hicolor/256x256/apps/me.xxanqw.gtasa-open-downgrader.png"
 # xdelta3 needs liblzma when extracted at runtime. Keep graphics drivers and
