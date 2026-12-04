@@ -6,14 +6,16 @@ Downgrade GTA San Andreas, install community fixes, and manage multiplayer clien
 
 ## Download
 
-**[Get v0.3.2](https://github.com/xxanqw/gtasa-open-downgrader/releases/latest)** · [Release notes](docs/releases/v0.3.2.md) · [Steam launcher v5](https://github.com/xxanqw/gtasa-open-downgrader/releases/tag/launcher-5)
+**v0.3.2** · [Release notes](docs/releases/v0.3.2.md)
 
 | Platform | Online | Offline |
 | --- | --- | --- |
-| Windows x64 | `gtasa-open-downgrader-windows.exe` | `gtasa-open-downgrader-windows-offline.exe` |
-| Linux x64 | `gtasa-open-downgrader-linux.AppImage` | `gtasa-open-downgrader-linux-offline.AppImage` |
+| Windows x64 | [Online EXE](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-windows.exe) | [Offline EXE](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-windows-offline.exe) |
+| Linux x64 | [Online AppImage](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-linux.AppImage) | [Offline AppImage](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-linux-offline.AppImage) |
 
 Offline builds include patches. Mods, multiplayer clients, and updates still need internet access.
+
+[Download Steam launcher v5 (`gta-sa.exe`)](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/launcher-5/gta-sa.exe)
 
 ## Package managers
 
@@ -23,7 +25,7 @@ Offline builds include patches. Mods, multiplayer clients, and updates still nee
 | --- | --- | --- |
 | AM | `am -i gtasa-open-downgrader` | `am -u gtasa-open-downgrader` |
 | AppMan | `appman -i gtasa-open-downgrader` | `appman -u gtasa-open-downgrader` |
-| pacman | `sudo pacman -U <package-file>` | `sudo pacman -U <newer-package-file>` |
+| pacman | [Download the Arch package](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-bin-0.3.2-1-x86_64.pkg.tar.gz), then run `sudo pacman -U <package-file>` | `sudo pacman -U <newer-package-file>` |
 | AUR (stable) | `yay -S gtasa-open-downgrader-bin` | `yay -Syu` |
 | AUR (development) | `yay -S gtasa-open-downgrader-git` | `yay -Syu --devel` |
 
