@@ -50,7 +50,7 @@ func (w *Window) nextSetupStep() setupStep {
 	if len(w.rows) > 0 {
 		return setupResults
 	}
-	if w.readonly {
+	if w.readonly && !w.rglNeedsCopy {
 		return setupReadOnly
 	}
 	if w.patchDir == "" {

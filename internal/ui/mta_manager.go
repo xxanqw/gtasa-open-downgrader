@@ -21,6 +21,10 @@ func (w *Window) showMTAManager(environment multiplayer.Environment, runner mult
 	if w.closing || w.busy || w.scanPath != environment.GameDir {
 		return
 	}
+	launcherName, useLabel, activeLabel := "Steam launcher", "Use in Steam…", "Active in Steam"
+	if w.rglGame {
+		launcherName, useLabel, activeLabel = "mode chooser", "Use in mode chooser…", "Active version"
+	}
 	canChange := w.modTableReady() && w.scanPath == environment.GameDir
 	var after func()
 	w.prompt(promptRequest{done: func(string, bool) {
@@ -82,14 +86,14 @@ func (w *Window) showMTAManager(environment multiplayer.Environment, runner mult
 					w.removeMTAVersion(environment, runner, version)
 				}))
 				if !isActive {
-					available = append(available, button("Use in Steam…", "Use "+name+" in the Steam launcher", widget.HighImportance, !canChange, func() {
+					available = append(available, button(useLabel, "Use "+name+" in the "+launcherName, widget.HighImportance, !canChange, func() {
 						w.chooseMTAVersion(environment, version)
 					}))
 				}
 			}
 			versions = append(versions, mtaVersionOption{
 				name: name, channel: channel,
-				detail:  mtaVersionDetails(name, client, isActive, release),
+				detail:  mtaVersionDetails(name, client, isActive, activeLabel, release),
 				actions: available,
 			})
 		}
@@ -130,7 +134,7 @@ func (w *Window) showMTAManager(environment multiplayer.Environment, runner mult
 		}
 		modal = appwidget.ShowModal(w.window, appwidget.ModalOptions{
 			Title:    "Manage MTA",
-			Summary:  mtaManagerSummary(active, len(installed) > 0, choiceErr),
+			Summary:  mtaManagerSummary(active, len(installed) > 0, choiceErr, launcherName),
 			Body:     container.NewVScroll(body),
 			Size:     fyne.NewSize(630, 0),
 			Actions:  versions[selected].actions,
@@ -190,31 +194,31 @@ func mtaVersionName(version string) string {
 	return "MTA " + version
 }
 
-func mtaManagerSummary(active multiplayer.Client, hasInstallations bool, choiceErr error) fyne.CanvasObject {
+func mtaManagerSummary(active multiplayer.Client, hasInstallations bool, choiceErr error, launcherName string) fyne.CanvasObject {
 	switch {
 	case active.Installed && active.Version == "1.7":
-		return appwidget.ModalNotice("The Steam launcher uses MTA 1.7, a development build.", widget.WarningImportance)
+		return appwidget.ModalNotice("The "+launcherName+" uses MTA 1.7, a development build.", widget.WarningImportance)
 	case active.Installed:
-		return appwidget.ModalNotice("The Steam launcher uses "+mtaVersionName(active.Version)+".", widget.MediumImportance)
+		return appwidget.ModalNotice("The "+launcherName+" uses "+mtaVersionName(active.Version)+".", widget.MediumImportance)
 	case choiceErr != nil:
-		return appwidget.ModalNotice("The Steam launcher’s MTA selection is invalid. Choose an installed version.", widget.WarningImportance)
+		return appwidget.ModalNotice("The "+launcherName+"’s MTA selection is invalid. Choose an installed version.", widget.WarningImportance)
 	case active.Version != "":
 		return appwidget.ModalNotice("The selected "+mtaVersionName(active.Version)+" is unavailable or unverified. Choose another installed version.", widget.WarningImportance)
 	case hasInstallations:
-		return appwidget.ModalNotice("Choose an installed version to enable MTA in the Steam launcher.", widget.MediumImportance)
+		return appwidget.ModalNotice("Choose an installed version to enable MTA in the "+launcherName+".", widget.MediumImportance)
 	default:
-		return appwidget.ModalNotice("Install a version to enable MTA in the Steam launcher.", widget.MediumImportance)
+		return appwidget.ModalNotice("Install a version to enable MTA in the "+launcherName+".", widget.MediumImportance)
 	}
 }
 
-func mtaVersionDetails(name string, client multiplayer.Client, active bool, release *multiplayer.MTARelease) fyne.CanvasObject {
+func mtaVersionDetails(name string, client multiplayer.Client, active bool, activeLabel string, release *multiplayer.MTARelease) fyne.CanvasObject {
 	title := widget.NewLabelWithStyle(name, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	title.SizeName = theme.SizeNameSubHeadingText
 	title.Wrapping = fyne.TextWrapWord
 	status := widget.NewLabel("Not installed")
 	status.Importance = widget.LowImportance
 	if active {
-		status.SetText("Active in Steam")
+		status.SetText(activeLabel)
 		status.Importance = widget.SuccessImportance
 	} else if client.Installed {
 		status.SetText("Installed")
@@ -267,6 +271,9 @@ func (w *Window) chooseMTAVersion(environment multiplayer.Environment, version s
 		return
 	}
 	text := "Use installed MTA " + version + " when choosing MTA in the Steam launcher? Only the version is saved; server, nickname and password are not stored. Other installations and client settings are retained."
+	if w.rglGame {
+		text = "Use MTA " + version + " when launching MTA from the mode chooser for this copy?"
+	}
 	if version == "1.7" {
 		text += "\n\n" + multiplayer.MTABetaWarning
 	}

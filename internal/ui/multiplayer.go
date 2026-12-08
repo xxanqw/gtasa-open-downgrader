@@ -79,7 +79,7 @@ func (w *Window) multiplayer() {
 		return
 	}
 	if w.multiplayerBody != nil {
-		w.multiplayerBody.Objects = []fyne.CanvasObject{hubText("Checking Steam launcher and installed clients…")}
+		w.multiplayerBody.Objects = []fyne.CanvasObject{hubText("Checking the launcher and installed clients…")}
 		w.multiplayerBody.Refresh()
 	}
 	var environment multiplayer.Environment
@@ -88,9 +88,10 @@ func (w *Window) multiplayer() {
 	var environmentError error
 	var clients []multiplayer.Client
 	var launcher entrypoint.Status
-	w.run("Detecting Steam and multiplayer", func(ctx context.Context) error {
+	rgl, source, prefix := w.rglGame, w.rglCopyFrom, w.rglWinePrefix(root)
+	w.run("Detecting multiplayer clients", func(ctx context.Context) error {
 		launcher = entrypoint.Inspect(ctx, root)
-		environment, runner, compatibility, environmentError = multiplayer.PlatformEnvironment(root)
+		environment, runner, compatibility, environmentError = multiplayerEnvironment(ctx, rgl, root, source, prefix)
 		if environment.GameDir == "" {
 			environment.GameDir = root
 		}
@@ -113,15 +114,25 @@ func (w *Window) showMultiplayerInline(root string, launcher entrypoint.Status, 
 	w.multiplayerBody.Objects = []fyne.CanvasObject{w.multiplayerSections(root, launcher, environment, runner, compatibility, environmentError, clients)}
 	w.multiplayerControls = map[*appwidget.Button]bool{}
 	w.rememberMultiplayerControls(w.multiplayerBody)
+	if scroll, ok := w.hubPages[hubMultiplayer].(*container.Scroll); ok {
+		bindPageFocus(scroll, w.multiplayerBody)
+	}
 	w.refreshMultiplayerControls()
 	w.multiplayerBody.Refresh()
+	w.refreshWorkspace()
 }
 
 func (w *Window) multiplayerSections(root string, launcher entrypoint.Status, environment multiplayer.Environment, runner multiplayer.Runner, compatibility string, environmentError error, clients []multiplayer.Client) fyne.CanvasObject {
-	launcherAction := "Install"
+	launcherTitle, launcherName, launcherAction := "Steam launcher", "Steam launcher", "Install"
+	if w.rglGame {
+		launcherTitle, launcherName = "Optional mode chooser", "mode chooser"
+	}
 	launcherIcon := theme.DownloadIcon()
 	if launcher.State == entrypoint.Installed {
 		launcherAction = "Remove & restore"
+		if w.rglGame {
+			launcherAction = "Remove"
+		}
 		launcherIcon = theme.DeleteIcon()
 	} else if launcher.State == entrypoint.Replaced {
 		launcherAction = "Reinstall"
@@ -131,9 +142,13 @@ func (w *Window) multiplayerSections(root string, launcher entrypoint.Status, en
 			return
 		}
 		if launcher.State == entrypoint.Installed {
-			w.confirmAction("Remove Steam launcher", "Remove & restore", "Remove the launcher and restore the preserved Steam entrypoint? The real gta_sa.exe will remain unchanged.\n\nGame folder:\n"+root, func(ok bool) {
+			message := "Remove the launcher and restore the preserved Steam entrypoint? The real gta_sa.exe will remain unchanged."
+			if w.rglGame {
+				message = "Remove the mode chooser from this copy? Play GTA will launch single-player directly."
+			}
+			w.confirmAction("Remove "+launcherName, launcherAction, message+"\n\nGame folder:\n"+root, func(ok bool) {
 				if ok {
-					w.run("Removing Steam launcher", func(ctx context.Context) error {
+					w.run("Removing "+launcherName, func(ctx context.Context) error {
 						if err := platform.RequireGameClosed(); err != nil {
 							return err
 						}
@@ -148,7 +163,7 @@ func (w *Window) multiplayerSections(root string, launcher entrypoint.Status, en
 			w.checkSteamLauncher(root)
 			return
 		}
-		w.run("Installing Steam launcher", func(ctx context.Context) error {
+		w.run("Installing "+launcherName, func(ctx context.Context) error {
 			if err := platform.RequireGameClosed(); err != nil {
 				return err
 			}
@@ -189,6 +204,9 @@ func (w *Window) multiplayerSections(root string, launcher entrypoint.Status, en
 		checkUpdates.Disable()
 	}
 	launcherPurpose := "Steam entrypoint and multiplayer launch integration"
+	if w.rglGame {
+		launcherPurpose = "Choose single-player or multiplayer when you play this copy."
+	}
 	if launcher.State == entrypoint.Installed {
 		if launcher.Version != "" {
 			launcherPurpose = "Installed version: " + launcher.Version
@@ -197,9 +215,17 @@ func (w *Window) multiplayerSections(root string, launcher entrypoint.Status, en
 		}
 	}
 	launcherActions := container.NewHBox(launcherButton, checkUpdates, resetChoice)
-	sections := []fyne.CanvasObject{newMultiplayerCard("Steam launcher", launcherPurpose, launcherState, launcherImportance, launcherCardIcon(), launcherActions, choiceDetail)}
-	if notice := w.multiplayerNotice(runtime.GOOS); notice != nil {
-		sections = append(sections, notice)
+	launcherCard := newMultiplayerCard(launcherTitle, launcherPurpose, launcherState, launcherImportance, launcherCardIcon(), launcherActions, choiceDetail)
+	var sections []fyne.CanvasObject
+	if w.rglGame {
+		if controls := w.rglWineControls(root, environment.WinePrefix); controls != nil {
+			sections = append(sections, controls, widget.NewSeparator())
+		}
+	} else {
+		sections = append(sections, launcherCard)
+		if notice := w.multiplayerNotice(runtime.GOOS); notice != nil {
+			sections = append(sections, notice)
+		}
 	}
 	clientHeading := widget.NewRichText(&widget.TextSegment{Text: "Clients", Style: widget.RichTextStyleStrong})
 	if environmentError == nil && compatibility != "" && compatibility != "Windows" {
@@ -217,7 +243,7 @@ func (w *Window) multiplayerSections(root string, launcher entrypoint.Status, en
 		// The action already communicates installed vs. available; show a
 		// secondary line only for a compatibility or repair concern.
 		detail := ""
-		if client.ID == multiplayer.ClientOpenMP && client.Installed && runtime.GOOS == "linux" {
+		if client.ID == multiplayer.ClientOpenMP && client.Installed && environment.OpenMPProton {
 			path, err := multiplayer.OpenMPClientPath(environment)
 			if err != nil || multiplayer.ValidateOpenMPClient(path) != nil || multiplayer.ValidateOpenMPSAMPInstallation(environment, client) != nil {
 				detail = "Repair to restore missing or damaged open.mp client files."
@@ -311,7 +337,24 @@ func (w *Window) multiplayerSections(root string, launcher entrypoint.Status, en
 		}
 		sections = append(sections, newMultiplayerCard(client.Name, multiplayerPurpose(client.ID), state, importance, multiplayerCardIcon(client.ID), actions, detail))
 	}
+	if w.rglGame {
+		sections = append(sections, launcherCard, w.rglSteamLaunch(launcher.State == entrypoint.Installed))
+	}
 	return container.NewVBox(sections...)
+}
+
+func (w *Window) rglSteamLaunch(chooserInstalled bool) fyne.CanvasObject {
+	executable := entrypoint.RealGameExecutable
+	if chooserInstalled {
+		executable = entrypoint.SteamExecutable
+	}
+	detail := "Add this copy’s " + executable + " as a non-Steam game."
+	var actions []fyne.CanvasObject
+	if runtime.GOOS == "linux" {
+		detail += " Select Proton in the shortcut’s Compatibility settings. Steam uses the shortcut’s Proton prefix."
+		actions = append(actions, appwidget.NewButton("Steam launch options", w.launchOptions))
+	}
+	return utilityRow("Launch through Steam", detail, actions...)
 }
 
 func (w *Window) uninstallMultiplayer(environment multiplayer.Environment, runner multiplayer.Runner, client multiplayer.Client) {
@@ -359,7 +402,7 @@ func (w *Window) installMultiplayer(environment multiplayer.Environment, runner 
 		w.error(fmt.Errorf("%s", reason))
 		return
 	}
-	if id == multiplayer.ClientOpenMP && runtime.GOOS == "linux" {
+	if id == multiplayer.ClientOpenMP && environment.OpenMPProton {
 		w.installOpenMPPortable(environment)
 		return
 	}
@@ -456,7 +499,7 @@ func (w *Window) installMultiplayer(environment multiplayer.Environment, runner 
 		return
 	}
 	if installer.Manual {
-		w.info("Download SA-MP installer", "SA-MP does not publish a stable first-party installer URL. Its official page will open; download the current client from a listed source, then select the installer here. The installer will use the detected Steam environment automatically.")
+		w.info("Download SA-MP installer", "SA-MP does not publish a stable first-party installer URL. Its official page will open; download the current client from a listed source, then select the installer here. The installer will use the environment shown in Multiplayer.")
 		_ = w.app.OpenURL(mustURL(installer.OfficialPage))
 		w.chooseArchive("Select SA-MP installer", []string{".exe"}, start)
 		return
@@ -519,34 +562,30 @@ func (w *Window) installOpenMPPortable(environment multiplayer.Environment) {
 
 func (w *Window) showSAMPInstallerGuide(environment multiplayer.Environment, start func()) {
 	w.prompt(promptRequest{present: func(done func(string, bool)) func() {
-		windowsPath := strings.TrimSpace(environment.WindowsGameDir)
-		if windowsPath == "" {
-			windowsPath = `G:\Grand Theft Auto San Andreas`
-		}
-		drive := "G:"
-		if len(windowsPath) >= 2 && windowsPath[1] == ':' {
-			drive = strings.ToUpper(windowsPath[:2])
-		}
-
-		intro := widget.NewLabel("A dedicated drive showing only the selected GTA San Andreas folder is available inside the Windows installer as drive " + drive + ".")
-		intro.Wrapping = fyne.TextWrapWord
-		guide := canvas.NewImageFromResource(fyne.NewStaticResource("samp-drive-guide.png", assets.SAMPDriveGuide))
-		guide.FillMode = canvas.ImageFillContain
-		guide.SetMinSize(fyne.NewSize(313, 136))
+		windowsPath := environment.WindowsGameDir
 		pathHeading := widget.NewLabelWithStyle("Select this game folder:", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 		path := widget.NewLabel(windowsPath)
 		path.TextStyle.Monospace = true
 		path.Selectable = true
-		steps := widget.NewLabel("In the SA-MP folder browser, expand My Computer, open " + drive + ", select the GTA San Andreas folder, and then continue the installation.")
+		steps := widget.NewLabel("Use this path if the installer asks where to install SA-MP.")
 		steps.Wrapping = fyne.TextWrapWord
-		body := container.NewVBox(
-			intro,
-			container.NewCenter(guide),
-			pathHeading,
-			path,
-			steps,
-		)
-		return w.panel("Before SA-MP setup opens", container.NewVScroll(body), fyne.NewSize(540, 390), "Open installer", "Cancel", nil, func(ok bool) {
+		body := container.NewVBox(pathHeading, path, steps)
+		height := float32(220)
+		if environment.WinePrefix == "" {
+			drive := "G:"
+			if len(windowsPath) >= 2 && windowsPath[1] == ':' {
+				drive = strings.ToUpper(windowsPath[:2])
+			}
+			intro := widget.NewLabel("A dedicated drive showing only the selected GTA San Andreas folder is available inside the Windows installer as drive " + drive + ".")
+			intro.Wrapping = fyne.TextWrapWord
+			guide := canvas.NewImageFromResource(fyne.NewStaticResource("samp-drive-guide.png", assets.SAMPDriveGuide))
+			guide.FillMode = canvas.ImageFillContain
+			guide.SetMinSize(fyne.NewSize(313, 136))
+			steps.SetText("In the SA-MP folder browser, expand My Computer, open " + drive + ", select the GTA San Andreas folder, and then continue the installation.")
+			body = container.NewVBox(intro, container.NewCenter(guide), pathHeading, path, steps)
+			height = 390
+		}
+		return w.panel("Before SA-MP setup opens", container.NewVScroll(body), fyne.NewSize(540, height), "Open installer", "Cancel", nil, func(ok bool) {
 			done("", ok)
 			if ok {
 				start()

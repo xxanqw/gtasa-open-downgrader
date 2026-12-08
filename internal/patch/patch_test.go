@@ -297,6 +297,57 @@ func TestEditionUnknownFailsBeforeModifyingGame(t *testing.T) {
 	}
 }
 
+func TestRGLDowngradeUsesInstalledPathAndExecutable(t *testing.T) {
+	ctx := context.Background()
+	root, assets := t.TempDir(), t.TempDir()
+	const installedPath = "Models/GTA3.img"
+	const releasePath = "models/gta3.img"
+	const delta = "variants/rgl_global/Models/GTA3.img.xdelta"
+	testutil.Write(t, root, "gta_sa.exe", "RGL executable")
+	testutil.Write(t, root, "gta-sa.exe", "existing target executable")
+	testutil.Write(t, root, installedPath, "RGL archive")
+	testutil.Write(t, assets, "gta_sa.exe", "existing target executable")
+	deltaPath := testutil.Write(t, assets, delta, "RGL delta")
+	m := game.Manifest{
+		Version:   "2.1",
+		ReleaseID: patch.RGLReleaseID,
+		SourceVersions: []game.SourceVersion{{
+			ID: "rgl_global", Name: "Rockstar Games Launcher (Global)", EXEHash: testutil.Hash("RGL executable"),
+		}},
+		Files: []game.File{
+			{Path: "gta_sa.exe", Action: "copy", SourceHash: testutil.Hash("RGL executable"), TargetHash: testutil.Hash("existing target executable"), ApplicableVersions: []string{"rgl_global"}},
+			{
+				Path: releasePath, Action: "patch", SourceHash: testutil.Hash("RGL archive"), TargetHash: testutil.Hash("target archive"),
+				Sources:            []game.PatchSource{{Hash: testutil.Hash("RGL archive"), Patch: delta}},
+				ApplicableVersions: []string{"rgl_global"},
+				SourcePaths:        map[string]string{"rgl_global": installedPath},
+			},
+		},
+	}
+	scan, err := game.Inspect(ctx, root, m, nil)
+	if err != nil || scan.Version != m.SourceVersions[0].Name || scan.Rows[1].Status != "Original (Needs Patch)" {
+		t.Fatalf("RGL scan: %+v, %v", scan, err)
+	}
+	engine := patch.Engine{Run: func(_ context.Context, _ string, args ...string) error {
+		if args[2] != filepath.Join(root, filepath.FromSlash(installedPath)) || args[3] != deltaPath {
+			t.Fatalf("incorrect RGL delta or source: %v", args)
+		}
+		return os.WriteFile(args[4], []byte("target archive"), 0644)
+	}}
+	if result, err := engine.Apply(ctx, root, assets, m, nil); err != nil || result.Succeeded != 2 {
+		t.Fatalf("RGL apply: %+v, %v", result, err)
+	}
+	if got := testutil.Read(t, root, "gta_sa.exe"); got != "existing target executable" {
+		t.Fatalf("RGL executable after downgrade: %q", got)
+	}
+	if err := patch.Revert(ctx, root, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := testutil.Read(t, root, installedPath); got != "RGL archive" {
+		t.Fatalf("RGL archive after revert: %q", got)
+	}
+}
+
 func TestReleaseValidationRejectsOldAndIncompleteManifests(t *testing.T) {
 	root := t.TempDir()
 	m := manifest("gta_sa.exe", "copy", "original", "target")

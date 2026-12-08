@@ -16,6 +16,8 @@ import (
 )
 
 const LAAHash = "2b5066bd4097ac2944ce6a9cf8fe5677"
+const RGLGlobalEdition = "rgl_global"
+const RGLGlobalName = "Rockstar Games Launcher (Global)"
 
 var Versions = map[string]string{
 	"170b3a9108687b26da2d8901c6948a18": "v1.0 US (Hoodlum)", LAAHash: "v1.0 US (Hoodlum + LAA Patch)",
@@ -24,6 +26,7 @@ var Versions = map[string]string{
 	"49dd417760484a18017805df46b308b8": "v1.0 EU (Alt)", "9f2d711dbf1fbbcda5ff9418a2cc1ef5": "v1.01 US",
 	"25405921d1c47747fd01fd0bfe0a05ae": "v1.01 EU", "d9cb35c898d3298ca904a63e10ee18d7": "NewSteam R2 (German)",
 	"d9cb35c898d3298ca904a63e10ee18d9": "NewSteam R2 (German)", "5bfd4dd83989a8264de4b8e771f237fd": "NewSteam R2",
+	"6687a315558935b3fc80cdbff04437a4": RGLGlobalName,
 }
 
 type PatchSource struct {
@@ -41,6 +44,8 @@ type File struct {
 	// ApplicableVersions restricts files that do not exist in every source edition.
 	// Empty keeps v1 and early v2 manifests compatible.
 	ApplicableVersions []string `json:"applicable_versions,omitempty"`
+	// SourcePaths preserves each edition's on-disk casing for Linux installations.
+	SourcePaths map[string]string `json:"source_paths,omitempty"`
 }
 type SourceVersion struct {
 	ID      string `json:"id"`
@@ -113,6 +118,13 @@ func (m *Manifest) Validate() error {
 			}
 			applicable[id] = true
 		}
+		for id, sourcePath := range f.SourcePaths {
+			sourcePath, err := fsutil.Relative(sourcePath)
+			if err != nil || !applicable[id] || !strings.EqualFold(sourcePath, p) || IsEXE(p) {
+				return fmt.Errorf("invalid source path override for %s in %s", p, id)
+			}
+			f.SourcePaths[id] = sourcePath
+		}
 		if f.Action == "copy" {
 			if f.Payload == "" {
 				f.Payload = entrypoint.RealGameExecutable
@@ -161,6 +173,13 @@ func (f File) AppliesTo(version string) bool {
 		}
 	}
 	return false
+}
+
+func (f File) PathForEdition(edition string) string {
+	if path := f.SourcePaths[edition]; path != "" {
+		return path
+	}
+	return f.Path
 }
 
 // SourceEdition identifies an installation before any executable is replaced.
@@ -319,9 +338,10 @@ func HasEXE(p string) bool {
 
 type Row struct{ Path, Status, NeedsPatch, CurrentHash, TargetHash string }
 type Scan struct {
-	Version  string
-	ReadOnly bool
-	Rows     []Row
+	Version       string
+	SourceEdition string
+	ReadOnly      bool
+	Rows          []Row
 }
 
 func Inspect(ctx context.Context, root string, m Manifest, progress func(int, int)) (result Scan, resultErr error) {
@@ -345,12 +365,14 @@ func Inspect(ctx context.Context, root string, m Manifest, progress func(int, in
 		probe.Close()
 		os.Remove(probe.Name())
 	}
-	// Prefer Steam's gta-sa.exe when both spellings exist. A stale or already
-	// downgraded gta_sa.exe must not hide a supported Global/German Steam source.
+	// Prefer an executable listed in the manifest over any stale alias.
+	// Without a manifest match, keep the known-version lookup for both names.
 	executables := []string{entrypoint.SteamExecutable, entrypoint.RealGameExecutable}
 	if entrypoint.MetadataPresent(root) {
 		executables = []string{entrypoint.RealGameExecutable}
 	}
+	knownVersion := false
+findVersion:
 	for _, exe := range executables {
 		p, e := fsutil.Join(root, exe)
 		if e != nil {
@@ -363,21 +385,35 @@ func Inspect(ctx context.Context, root string, m Manifest, progress func(int, in
 		if e != nil {
 			return result, e
 		}
-		if v, ok := Versions[h]; ok {
-			result.Version = v
-			break
+		for _, version := range m.SourceVersions {
+			if version.EXEHash == h {
+				result.Version = version.Name
+				break findVersion
+			}
 		}
-		result.Version = "Custom/Unknown (" + h[:8] + ")"
+		if v, ok := Versions[h]; ok {
+			if !knownVersion {
+				result.Version = v
+				knownVersion = true
+			}
+			if len(m.SourceVersions) == 0 {
+				break
+			}
+		} else if !knownVersion {
+			result.Version = "Custom/Unknown (" + h[:8] + ")"
+		}
 	}
 	edition, e := m.SourceEdition(ctx, root)
 	if e != nil {
 		return result, e
 	}
+	result.SourceEdition = edition
 	for i, f := range m.Files {
 		if e := ctx.Err(); e != nil {
 			return result, e
 		}
-		p, e := Source(root, f.Path)
+		rel := f.PathForEdition(edition)
+		p, e := Source(root, rel)
 		if e != nil {
 			return result, e
 		}
@@ -385,7 +421,7 @@ func Inspect(ctx context.Context, root string, m Manifest, progress func(int, in
 		if e != nil && !os.IsNotExist(e) {
 			return result, e
 		}
-		row := Row{Path: f.Path, CurrentHash: h, TargetHash: f.TargetHash, Status: "Modified", NeedsPatch: "Yes (Force)"}
+		row := Row{Path: rel, CurrentHash: h, TargetHash: f.TargetHash, Status: "Modified", NeedsPatch: "Yes (Force)"}
 		switch {
 		case edition != "" && !f.AppliesTo(edition):
 			row.Status, row.NeedsPatch = "Not in this edition", "No"

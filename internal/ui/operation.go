@@ -111,6 +111,8 @@ func (w *Window) recordOperationOutcome(title string, err error) {
 	}
 	w.outcomePath = w.path.Text
 	switch {
+	case title == prepareRGLCopyOperation && errors.Is(err, context.Canceled):
+		w.operationOutcome = "Copy creation cancelled."
 	case errors.Is(err, context.Canceled):
 		w.operationOutcome = title + " cancelled. Cancellation does not undo completed changes."
 	case err != nil:
@@ -123,14 +125,14 @@ func (w *Window) recordOperationOutcome(title string, err error) {
 
 func passiveOperation(title string) bool {
 	switch title {
-	case "Identifying game installation", "Scanning game files", "Preparing patch assets", "Detecting Steam and multiplayer":
+	case "Identifying game installation", "Scanning game files", "Preparing patch assets", "Detecting multiplayer clients":
 		return true
 	}
 	return false
 }
 
 // Guidance is deliberately advisory: never automatically retry a file mutation.
-func errorRecovery(details string) string {
+func errorRecovery(details string, rgl bool) string {
 	text := strings.ToLower(details)
 	switch {
 	case strings.Contains(text, "permission"), strings.Contains(text, "read-only"), strings.Contains(text, "access is denied"):
@@ -138,7 +140,7 @@ func errorRecovery(details string) string {
 	case strings.Contains(text, "no space left"), strings.Contains(text, "not enough space"), strings.Contains(text, "disk full"):
 		return "Check free space on both the game and download/cache drives. Keep backups until you have verified the game."
 	case strings.Contains(text, "source edition"), strings.Contains(text, "unsupported game"), strings.Contains(text, "unsupported edition"):
-		return "Check the detected edition on Game. Only NewSteam R2 Global and German are supported downgrade sources. Do not force an unsupported edition."
+		return "Check the detected edition on Game. Use patch assets for NewSteam R2 Global, NewSteam R2 German, or Rockstar Games Launcher Global."
 	case strings.Contains(text, "gta is running"), strings.Contains(text, "game is running"), strings.Contains(text, "close gta"):
 		return "Close GTA and any installer or launcher that is still active, then try the action again. Do not interrupt file restoration."
 	case strings.Contains(text, "http"), strings.Contains(text, "network"), strings.Contains(text, "timeout"), strings.Contains(text, "connection"):
@@ -146,6 +148,9 @@ func errorRecovery(details string) string {
 	case strings.Contains(text, "checksum"), strings.Contains(text, "hash mismatch"), strings.Contains(text, "archive"):
 		return "The package may be incomplete or different from the reviewed release. Use the official matching archive and check the diagnostic details before downloading or importing again."
 	default:
+		if rgl {
+			return "Review the diagnostic details and log before retrying from Game."
+		}
 		return "Review the diagnostic details and log before retrying. Completed changes may remain; Recovery restores downgrade backups, not installed mods. Copy these details when reporting a problem."
 	}
 }

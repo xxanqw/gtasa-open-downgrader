@@ -2,6 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $SteamDir = "SA_STEAM"
 $GermanDir = "SA_STEAM_GERMAN"
+$RGLDir = "SA_RGL"
 $V10Dir = "SA_10US"
 $PatchesDir = "Patches"
 $VariantDir = Join-Path $PatchesDir "variants\steam_r2_german"
@@ -16,11 +17,6 @@ if (-not (Test-Path $XdeltaBin)) {
         Write-Host "Error: xdelta3 is not installed or not found in $XdeltaBin" -ForegroundColor Red
         exit 1
     }
-}
-
-if (-not (Test-Path $SteamDir)) {
-    Write-Host "Error: Steam directory '$SteamDir' not found" -ForegroundColor Red
-    exit 1
 }
 
 if (-not (Test-Path $V10Dir)) {
@@ -38,6 +34,21 @@ Write-Host ""
 
 # An unsuccessful run must not leave a previously successful manifest publishable.
 Remove-Item -Path (Join-Path $PatchesDir "manifest.json") -Force -ErrorAction SilentlyContinue
+$HasRGL = Test-Path -PathType Container $RGLDir
+function Add-RGLPatches([string]$BaseManifest) {
+    $python = Get-Command python, python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $python) { throw "Generating RGL Global patches requires Python 3 on PATH." }
+    $options = @()
+    if ($BaseManifest) { $options = @("--base-manifest", $BaseManifest) }
+    & $python.Source scripts/add-rgl-patches.py $RGLDir $V10Dir $PatchesDir $XdeltaBin @options
+    if ($LASTEXITCODE -ne 0) { throw "RGL Global patch generation failed." }
+}
+if (-not (Test-Path -PathType Container $SteamDir)) {
+    if (-not $HasRGL) { throw "Neither '$SteamDir' nor '$RGLDir' was found." }
+    Add-RGLPatches
+    Remove-Item -Path $TempDir -Recurse -Force -ErrorAction SilentlyContinue
+    exit 0
+}
 $GermanOverlay = Test-Path (Join-Path $GermanDir "german_r2_diff.json")
 if ($GermanOverlay) {
     $report = Get-Content -Raw (Join-Path $GermanDir "german_r2_diff.json") | ConvertFrom-Json
@@ -204,7 +215,7 @@ foreach ($item in $ManifestData) {
         $destDir = Split-Path $patchFile
         if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir | Out-Null }
 
-        $argList = @("-d", "-e", "-9", "-f", "-s", "`"$srcFile`"", "`"$dstFile`"", "`"$patchFile`"")
+        $argList = @("-e", "-9", "-f", "-s", "`"$srcFile`"", "`"$dstFile`"", "`"$patchFile`"")
         $proc = Start-Process -FilePath $XdeltaBin -ArgumentList $argList -NoNewWindow -Wait -PassThru -ErrorAction SilentlyContinue
 
         if ($proc -and $proc.ExitCode -eq 0) {
@@ -274,7 +285,7 @@ if (Test-Path $GermanDir) {
         $destDir = Split-Path $patchFile
         if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir | Out-Null }
 
-        $argList = @("-d", "-e", "-9", "-f", "-s", "`"$srcFile`"", "`"$dstFile`"", "`"$patchFile`"")
+        $argList = @("-e", "-9", "-f", "-s", "`"$srcFile`"", "`"$dstFile`"", "`"$patchFile`"")
         $proc = Start-Process -FilePath $XdeltaBin -ArgumentList $argList -NoNewWindow -Wait -PassThru -ErrorAction SilentlyContinue
 
         if ($proc -and $proc.ExitCode -eq 0) {
@@ -438,10 +449,17 @@ $Manifest = [PSCustomObject]@{
         original_size_mb = [Math]::Round($TotalSizeOriginal / 1MB, 2)
         patches_size_mb = [Math]::Round($TotalSizePatches / 1MB, 2)
     }
-    files = $SortedFiles
+    files = @($SortedFiles)
 }
 
-$Manifest | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $PatchesDir "manifest.json")
+$ManifestPath = Join-Path $PatchesDir "manifest.json"
+if ($HasRGL) { $ManifestPath = Join-Path $TempDir "steam_manifest.json" }
+[IO.File]::WriteAllText((Join-Path $PWD.Path $ManifestPath), ($Manifest | ConvertTo-Json -Depth 10))
+if ($HasRGL) {
+    Add-RGLPatches $ManifestPath
+    Remove-Item -Path $TempDir -Recurse -Force -ErrorAction SilentlyContinue
+    exit 0
+}
 
 Write-Host "  ✓ $PatchesDir/manifest.json" -ForegroundColor Green
 Write-Host ""

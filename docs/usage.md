@@ -7,11 +7,21 @@
 Close GTA and back up your saves and customized mod files before starting.
 
 1. Choose your game folder. The app checks the executable to identify the installation; detected Steam installations are checked automatically.
-2. If patch files are missing, choose **Install patches**, or import [Patches_v2.1.zip](https://files.xxanqw.me/s/ARC9NX3rm5) with **Import patch archive** or through **Tools**. Offline builds already include the patches. The game file check starts automatically once the patches are ready.
+2. Choose **Install patches** to get the hosted bundle, or use **Tools** to import a ZIP or select a `Patches/` folder. The app checks installed patches for updates at startup. Offline builds include a patch bundle. The game file check starts when the patches are ready. [Patch archive](https://files.xxanqw.me/s/ARC9NX3rm5) · [Generate patches locally](development.md#generate-patch-assets)
 3. Choose **Review downgrade**, check the target folder, edition, affected files, and backup location, then confirm.
 4. Let the verification scan finish. **Mods** and **Multiplayer** unlock once the target files are verified.
 
 Original files are saved in `backups/` inside the game folder. Use **Recovery** to restore them. Cancelling stops further work but does not undo completed changes; an interruption warning remains visible after verification. Routine success is reported in the status bar, without a persistent banner. Restoring downgrade backups does not uninstall mods. Permanent user-data deletion in Recovery also deletes the gallery—copy your user-data folder somewhere safe first.
+
+### Rockstar Games Launcher
+
+Select the classic Rockstar Games Launcher installation. Install or import the v2.1 patch bundle that includes **RGL Global**, then choose **Create moddable copy** and review the destination. After patching, the app selects the copy. Use **Open existing copy…** to reopen one. Keep using the source folder in Rockstar Games Launcher.
+
+Choose **Play GTA** on Game. On Linux, open **Manage install** to see the Wine prefix, or change it in **Multiplayer → Wine prefix**. The app remembers the selection for the copy and uses it for **Play GTA** and multiplayer client setup.
+
+Install the **Optional mode chooser** from Multiplayer to choose single-player or multiplayer at launch. **Multiplayer → Launch through Steam** has the shortcut instructions and Linux Proton launch options. Steam uses the shortcut's own compatibility prefix.
+
+Open **Manage install** on Game to change folders, rescan, or inspect hashes. If the copy has usable pre-downgrade backups, **Tools → Advanced** can restore those files in the copy.
 
 ## Mods
 
@@ -29,7 +39,7 @@ Use **Multiplayer** to manage SA-MP, open.mp, MTA, and the optional Steam launch
 
 On native Windows, installers that require administrator access open a UAC approval prompt; the downgrader itself stays unelevated. Finish or close an elevated installer before cancellation can complete.
 
-On Linux and Steam Deck, clients use the game's detected Steam Proton installation and prefix. Follow the launch options and setup instructions shown in the app. open.mp uses a built-in server browser under Proton.
+On Linux and Steam Deck, Steam copies use the detected Proton prefix. open.mp uses a built-in server browser under Proton. Rockstar copies use the Wine prefix shown under **Multiplayer → Wine prefix** and run the Windows client installers there. If you cancel a Bottles setup, close its installer window to finish cancellation.
 
 **Linux multiplayer support is experimental.** Server and anti-cheat compatibility is not guaranteed. MTA 1.6 is the default; MTA 1.7 is an opt-in development build. Keep their installation folders separate.
 

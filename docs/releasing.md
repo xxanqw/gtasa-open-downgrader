@@ -10,6 +10,14 @@ Development and stable releases use `main`. The `v0.2.3` branch preserves the fi
 4. Wait for every build and publishing job to succeed. A stable `vX.Y.Z` release is non-prerelease and becomes GitHub's Latest release. Tags such as `vX.Y.Z-rc.N` remain prereleases and never become Latest.
 5. Verify all release assets and both managed update channels. Refresh the update server's pinned release snapshot after publication.
 
+### Patch bundle updates
+
+Generate a single `Patches_v2.1.zip` with Steam Global, Steam German, and Rockstar Games Launcher Global. Give each new bundle a distinct `release_id` in `Patches/manifest.json` while its schema remains compatible with version `2.1`.
+
+Deploy the Files service with release metadata support before replacing the archive at the existing patch share link. When replacing it, select **Read release ID from ZIP manifest**. An optional release ID override sets the public update label. The dashboard's **File Info** can edit that label after upload.
+
+Verify that `/s/ARC9NX3rm5/release` returns the published label, manifest version and release ID, archive SHA-256, size, and download URL. The downgrader checks that endpoint at startup for installed patches and verifies the new archive before switching to it.
+
 ### AppImage runtime
 
 `AppImage-runtime-source.tar.gz` accompanies both Linux AppImages and is listed in `SHA256SUMS`. It contains the patched libfuse source, the runtime and its other library sources, and a Docker build recipe with instructions for replacing the runtime in an AppImage. When changing the pinned runtime in `scripts/package-appimage-runtime.sh`, update the matching sources and verify the rebuild using the instructions inside the bundle.

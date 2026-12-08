@@ -16,7 +16,7 @@ func main() {
 	url := flag.String("url", download.PatchURL, "direct ZIP URL")
 	archive := flag.String("archive", "", "local ZIP archive")
 	verify := flag.Bool("verify", false, "only validate existing assets")
-	release := flag.Bool("release", false, "require the current Global/German release")
+	release := flag.Bool("release", false, "require complete Steam or RGL Global assets")
 	flag.Parse()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()

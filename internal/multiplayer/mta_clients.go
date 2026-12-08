@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -106,7 +105,7 @@ func SelectedMTAClient(environment Environment) Client {
 }
 func MTAInstallerResult(version string, environment Environment, runErr error) error {
 	if runErr != nil {
-		var exit *exec.ExitError
+		var exit interface{ ExitCode() int }
 		if !errors.As(runErr, &exit) || exit.ExitCode() != 199 {
 			return runErr
 		}

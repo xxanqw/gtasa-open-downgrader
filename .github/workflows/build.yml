@@ -53,13 +53,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-go
-      - name: Download and validate official Global/German patches
-        env:
-          PATCH_ARCHIVE_SHA256: bb974902ba4c8e188c38e25009112299b52ef63df5493c41ab6592971947e243
-        run: |
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/Patches_v2.1.zip" https://files.xxanqw.me/s/ARC9NX3rm5
-          echo "$PATCH_ARCHIVE_SHA256  $RUNNER_TEMP/Patches_v2.1.zip" | sha256sum --check --status
-          go run ./cmd/patch-assets -archive "$RUNNER_TEMP/Patches_v2.1.zip" -release
+      - name: Download and validate the official patch bundle
+        run: go run ./cmd/patch-assets
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: validated-patches

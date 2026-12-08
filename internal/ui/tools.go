@@ -26,6 +26,37 @@ func toolNeedsDowngrade(name string) bool {
 	return name == "Apply 4GB / Large Address Aware flag" || name == "Import mod archive (ZIP / 7z)"
 }
 
+func (w *Window) gameToolAvailable(name string) bool {
+	if !w.rglGame {
+		return true
+	}
+	switch name {
+	case "Restore downgrade backups":
+		return !w.rglNeedsCopy && w.rglRestoreAvailable && !w.readonly && w.scanPath != "" && w.scanPath == w.path.Text
+	case "Delete downgrade backups", "Clear saves, settings and gallery", "Repair installation path in Registry", "Create desktop shortcut", "Steam / Proton launch options":
+		return false
+	}
+	return true
+}
+
+func (w *Window) refreshGameTools() {
+	for _, tool := range []fyne.CanvasObject{w.steamTool, w.registryTool, w.shortcutTool} {
+		if tool != nil {
+			setVisible(tool, !w.rglGame)
+		}
+	}
+	if w.rglAdvanced == nil {
+		return
+	}
+	available := w.rglGame && w.gameToolAvailable("Restore downgrade backups")
+	setVisible(w.rglAdvanced, available)
+	if available && !w.busy && !w.promptActive {
+		w.rglRestore.Enable()
+	} else {
+		w.rglRestore.Disable()
+	}
+}
+
 // Each tool retains its existing validation and confirmation flow after selection.
 type toolAction struct {
 	label string
@@ -71,13 +102,16 @@ func (w *Window) buildToolsPage() fyne.CanvasObject {
 	}
 	var system []fyne.CanvasObject
 	if button := buttons["Steam / Proton launch options"]; button != nil {
-		system = append(system, utilityRow("Steam / Proton", "Copy the launch options needed by the game's ASI loader.", button))
+		w.steamTool = utilityRow("Steam / Proton", "Copy the launch options needed by the game's ASI loader.", button)
+		system = append(system, w.steamTool)
 	}
 	if button := buttons["Repair installation path in Registry"]; button != nil {
-		system = append(system, utilityRow("Registry path", "Point Windows to the selected GTA installation.", button))
+		w.registryTool = utilityRow("Registry path", "Point Windows to the selected GTA installation.", button)
+		system = append(system, w.registryTool)
 	}
 	if button := buttons["Create desktop shortcut"]; button != nil {
-		system = append(system, utilityRow("Desktop shortcut", "Create a shortcut for the selected GTA installation.", button))
+		w.shortcutTool = utilityRow("Desktop shortcut", "Create a shortcut for the selected GTA installation.", button)
+		system = append(system, w.shortcutTool)
 	}
 
 	openFolder := appwidget.NewButtonWithIcon("Open folder", theme.FolderOpenIcon(), w.openDowngraderFolder)
@@ -90,7 +124,13 @@ func (w *Window) buildToolsPage() fyne.CanvasObject {
 	}
 	system = append(system, utilityRow("Downgrader folder", "Open the cache containing downloaded patches and mod packages.", openFolder))
 	sections = append(sections, utilitySection("Application & system", system...))
-	return w.hubPage(sections...)
+	w.rglRestore = appwidget.NewButton("Restore original files", func() { w.runHubTool("Restore downgrade backups") })
+	w.rglAdvanced = utilitySection("Advanced",
+		utilityRow("Moddable copy backups", "Restore the files saved before patching this copy.", w.rglRestore))
+	w.rglAdvanced.Hide()
+	w.rglLegacyRussianSection, w.rglLegacyRussianRemove = w.retiredTranslationSection()
+	w.rglLegacyRussianSection.Hide()
+	return w.hubPage(append(sections, w.rglAdvanced, w.rglLegacyRussianSection)...)
 }
 func toolLabel(label string) string {
 	switch label {
@@ -174,10 +214,26 @@ func (w *Window) toolActions() []toolAction {
 		}),
 		action("Restore downgrade backups", func() {
 			requireGame(func() {
-				w.confirmAction("Restore original files", "Restore original files", "Overwrite current game files with their original backups in:\n"+root+"\n\nMods remain installed.", func(ok bool) {
-					if ok {
-						w.run("Restoring backups", func(ctx context.Context) error { return patch.Revert(ctx, root, nil) }, func(error) { w.scan() })
+				rgl := w.rglGame
+				message := "Overwrite current game files with their original backups in:\n" + root + "\n\nMods remain installed."
+				if rgl {
+					message = "Restore pre-downgrade files in this moddable copy? You may need to patch it again before playing.\n\n" + root
+				}
+				w.confirmAction("Restore original files", "Restore original files", message, func(ok bool) {
+					if !ok {
+						return
 					}
+					w.run("Restoring backups", func(ctx context.Context) error {
+						if rgl {
+							if err := platform.RequireGameClosed(); err != nil {
+								return err
+							}
+							if !patch.HasRestoreBackups(ctx, root) {
+								return fmt.Errorf("usable game backups are no longer available in %s", root)
+							}
+						}
+						return patch.Revert(ctx, root, nil)
+					}, func(error) { w.scan() })
 				})
 			})
 		}),

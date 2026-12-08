@@ -13,23 +13,7 @@ import (
 )
 
 func downgradeReviewModal(root, source string, rows []game.Row) *appwidget.ModalOptions {
-	files := container.NewVBox()
-	changed, unchanged, modified := 0, 0, 0
-	for _, row := range rows {
-		if row.NeedsPatch == "No" {
-			unchanged++
-			continue
-		}
-		changed++
-		if strings.HasPrefix(row.Status, "Modified") || strings.Contains(row.NeedsPatch, "Force") {
-			modified++
-		}
-		file := promptText(row.Path)
-		file.Selectable = true
-		state := widget.NewLabel(strings.TrimSpace(strings.TrimSuffix(row.Status, " (Needs Patch)")))
-		state.Importance = widget.LowImportance
-		files.Add(container.NewBorder(nil, nil, nil, state, file))
-	}
+	files, changed, unchanged, modified := patchReviewFiles(rows)
 	subtitle := fmt.Sprintf("%d files to patch · %d unchanged or not applicable", changed, unchanged)
 	notice := "Originals are backed up. Cancelling stops further work; completed changes remain."
 	if modified > 0 {
@@ -56,6 +40,42 @@ func downgradeReviewModal(root, source string, rows []game.Row) *appwidget.Modal
 		MaxBodyHeight: 220,
 		Accessory:     appwidget.ModalNotice(notice, widget.WarningImportance),
 	}
+}
+
+func moddableCopyReviewModal(source, destination string, rows []game.Row) *appwidget.ModalOptions {
+	files, changed, _, _ := patchReviewFiles(rows)
+	return &appwidget.ModalOptions{
+		Size: fyne.NewSize(620, 0),
+		Summary: appwidget.ModalFacts(
+			appwidget.ModalFact{Label: "Source folder", Value: source},
+			appwidget.ModalFact{Label: "Moddable copy", Value: destination},
+			appwidget.ModalFact{Label: "Target", Value: "v1.0 US"},
+		),
+		Sections:      []appwidget.ModalSection{{Title: fmt.Sprintf("Files to patch (%d)", changed), Content: files}},
+		MaxBodyHeight: 220,
+		Accessory:     appwidget.ModalNotice("The copy appears at the destination after patching succeeds. You can keep using the source folder in Rockstar Games Launcher.", widget.MediumImportance),
+	}
+}
+
+func patchReviewFiles(rows []game.Row) (fyne.CanvasObject, int, int, int) {
+	files := container.NewVBox()
+	changed, unchanged, modified := 0, 0, 0
+	for _, row := range rows {
+		if row.NeedsPatch == "No" {
+			unchanged++
+			continue
+		}
+		changed++
+		if strings.HasPrefix(row.Status, "Modified") || strings.Contains(row.NeedsPatch, "Force") {
+			modified++
+		}
+		file := promptText(row.Path)
+		file.Selectable = true
+		state := widget.NewLabel(strings.TrimSpace(strings.TrimSuffix(row.Status, " (Needs Patch)")))
+		state.Importance = widget.LowImportance
+		files.Add(container.NewBorder(nil, nil, nil, state, file))
+	}
+	return files, changed, unchanged, modified
 }
 
 func modInstallReviewModal(root string, plan []string, reinstall bool) *appwidget.ModalOptions {

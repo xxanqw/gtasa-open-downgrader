@@ -229,18 +229,21 @@ func (w *Window) fynePrompt(r promptRequest, done func(string, bool)) func() {
 	case promptInfo:
 		return w.panel(r.title, container.NewVScroll(promptText(r.text)), fyne.NewSize(480, 0), "", "Close", nil, func(bool) { done("", false) })
 	case promptError:
+		actions := []appwidget.ModalAction{
+			{Text: "Close"},
+			{Text: "Copy details", KeepOpen: true, Run: func(*appwidget.Modal) { w.window.Clipboard().SetContent(r.title + "\n\n" + r.text) }},
+			{ID: "log", Text: "View log"},
+			{ID: "game", Text: "Game setup"},
+		}
+		if w.canOpenHub(hubRecovery) {
+			actions = append(actions, appwidget.ModalAction{ID: "recovery", Text: "Open Recovery", Disabled: w.scanPath == ""})
+		}
 		modal := appwidget.ShowModal(w.window, appwidget.ModalOptions{
 			Title:         r.title,
-			Summary:       promptText(errorRecovery(r.text)),
+			Summary:       promptText(errorRecovery(r.text, w.rglGame)),
 			Sections:      []appwidget.ModalSection{{Title: "Diagnostic details", Content: promptText(r.text)}},
 			MaxBodyHeight: 220,
-			Actions: []appwidget.ModalAction{
-				{Text: "Close"},
-				{Text: "Copy details", KeepOpen: true, Run: func(*appwidget.Modal) { w.window.Clipboard().SetContent(r.title + "\n\n" + r.text) }},
-				{ID: "log", Text: "View log"},
-				{ID: "game", Text: "Game setup"},
-				{ID: "recovery", Text: "Open Recovery", Disabled: w.scanPath == ""},
-			},
+			Actions:       actions,
 			OnClosed: func(result string) {
 				done("", false)
 				switch result {

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -49,6 +48,7 @@ type Environment struct {
 	GameDir           string
 	WindowsGameDir    string
 	PrefixDriveC      string
+	WinePrefix        string
 	LocalAppData      string
 	CompatibilityTool string
 	OpenMPProton      bool
@@ -182,6 +182,9 @@ func detect(environment Environment, registry map[ClientID][]string) []Client {
 				}
 			}
 			candidates = append(candidates, filepath.Join(environment.GameDir, "omp-launcher.exe"))
+			if environment.LocalAppData != "" {
+				candidates = append(candidates, filepath.Join(environment.LocalAppData, "Open Multiplayer Launcher", "omp-launcher.exe"))
+			}
 			candidates = append(candidates, prefixCandidates(environment.PrefixDriveC, []string{
 				`Program Files (x86)/Open Multiplayer Launcher/omp-launcher.exe`,
 				`Program Files/Open Multiplayer Launcher/omp-launcher.exe`,
@@ -254,7 +257,7 @@ func InstallerResult(id ClientID, environment Environment, runErr error) error {
 	if runErr == nil {
 		return nil
 	}
-	var exitErr *exec.ExitError
+	var exitErr interface{ ExitCode() int }
 	if id != ClientMTA || !errors.As(runErr, &exitErr) || exitErr.ExitCode() != 199 {
 		return runErr
 	}

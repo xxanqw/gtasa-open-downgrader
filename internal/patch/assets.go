@@ -14,9 +14,14 @@ import (
 )
 
 const ReleaseID = "steam-r2-global-german-v2-complete"
+const RGLReleaseID = "rgl-global-v2-complete"
 const OfficialArchiveSHA256 = "bb974902ba4c8e188c38e25009112299b52ef63df5493c41ab6592971947e243"
 
 func verifyOfficialArchive(ctx context.Context, archive string) error {
+	return verifyArchiveSHA256(ctx, archive, OfficialArchiveSHA256)
+}
+
+func verifyArchiveSHA256(ctx context.Context, archive, expected string) error {
 	file, err := os.Open(archive)
 	if err != nil {
 		return err
@@ -26,7 +31,7 @@ func verifyOfficialArchive(ctx context.Context, archive string) error {
 	if _, err := fsutil.Copy(ctx, hash, file); err != nil {
 		return err
 	}
-	if got := hex.EncodeToString(hash.Sum(nil)); got != OfficialArchiveSHA256 {
+	if got := hex.EncodeToString(hash.Sum(nil)); got != expected {
 		return fmt.Errorf("official patch archive SHA-256 mismatch: got %s", got)
 	}
 	return nil
@@ -37,14 +42,16 @@ func ValidateReleaseAssets(root string) (game.Manifest, error) {
 	if err != nil {
 		return m, err
 	}
-	if m.Version != "2.1" || m.ReleaseID != ReleaseID {
-		return m, fmt.Errorf("patch assets are not the current Global/German v2.1 release; download Patches_v2.1.zip")
+	if m.Version != "2.1" || !validReleaseID(m.ReleaseID) {
+		return m, fmt.Errorf("patch assets must be from Patches_v2.1.zip or generated for RGL Global")
 	}
 	versions := map[string]bool{}
 	for _, version := range m.SourceVersions {
 		versions[version.ID] = true
 	}
-	if !versions["steam_r2_global"] || !versions["steam_r2_german"] {
+	steam := versions["steam_r2_global"] && versions["steam_r2_german"]
+	rgl := versions[game.RGLGlobalEdition]
+	if (m.ReleaseID != RGLReleaseID && !steam) || (m.ReleaseID != ReleaseID && !rgl) {
 		return m, fmt.Errorf("release patch assets are missing a source edition")
 	}
 	for _, f := range m.Files {
@@ -53,9 +60,6 @@ func ValidateReleaseAssets(root string) (game.Manifest, error) {
 		}
 	}
 	for _, version := range m.SourceVersions {
-		if !versions[version.ID] {
-			continue
-		}
 		covered := false
 		for _, f := range m.Files {
 			if game.IsEXE(f.Path) && f.Action == "copy" && f.AppliesTo(version.ID) && (f.MatchesSource(version.EXEHash) || f.TargetHash == version.EXEHash) {
@@ -93,6 +97,31 @@ func ValidateAssets(root string) (game.Manifest, error) {
 	return m, nil
 }
 func DownloadAssets(ctx context.Context, c *download.Client, url, target string, p download.Progress) error {
+	if url == download.PatchURL {
+		release, err := fetchHostedRelease(ctx, c, url)
+		if err == nil {
+			return downloadArchive(ctx, c, release.URL, target, p, &release)
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+	}
+	return downloadArchive(ctx, c, url, target, p, nil)
+}
+
+// DownloadRockstarAssets requires a hosted release that includes the Rockstar source edition.
+func DownloadRockstarAssets(ctx context.Context, c *download.Client, target string, p download.Progress) error {
+	release, err := fetchHostedRelease(ctx, c, download.PatchURL)
+	if err != nil {
+		return fmt.Errorf("check for a hosted Rockstar patch bundle: %w", err)
+	}
+	if release.ManifestID == ReleaseID {
+		return fmt.Errorf("the hosted bundle only includes Steam patches. Use Import patch ZIP to choose the v2.1 bundle that includes Rockstar Games Launcher Global")
+	}
+	return downloadArchive(ctx, c, release.URL, target, p, &release)
+}
+
+func downloadArchive(ctx context.Context, c *download.Client, url, target string, p download.Progress, hosted *hostedRelease) error {
 	parent := filepath.Dir(target)
 	if e := os.MkdirAll(parent, 0755); e != nil {
 		return e
@@ -106,12 +135,23 @@ func DownloadAssets(ctx context.Context, c *download.Client, url, target string,
 	if e = c.File(ctx, url, archive, p); e != nil {
 		return e
 	}
-	if url == download.PatchURL {
+	if hosted != nil {
+		info, err := os.Stat(archive)
+		if err != nil {
+			return err
+		}
+		if info.Size() != hosted.Size {
+			return fmt.Errorf("patch archive size does not match release metadata")
+		}
+		if err := verifyArchiveSHA256(ctx, archive, hosted.SHA256); err != nil {
+			return err
+		}
+	} else if url == download.PatchURL {
 		if e = verifyOfficialArchive(ctx, archive); e != nil {
 			return e
 		}
 	}
-	return installArchive(ctx, archive, target, work, true)
+	return installArchive(ctx, archive, target, work, true, hosted)
 }
 func ImportAssets(ctx context.Context, archive, target string) error {
 	if e := os.MkdirAll(filepath.Dir(target), 0755); e != nil {
@@ -122,7 +162,7 @@ func ImportAssets(ctx context.Context, archive, target string) error {
 		return e
 	}
 	defer cleanupWork(work)
-	return installArchive(ctx, archive, target, work, false)
+	return installArchive(ctx, archive, target, work, false, nil)
 }
 
 // ImportReleaseAssets verifies a release archive before replacing any existing assets.
@@ -135,9 +175,9 @@ func ImportReleaseAssets(ctx context.Context, archive, target string) error {
 		return e
 	}
 	defer cleanupWork(work)
-	return installArchive(ctx, archive, target, work, true)
+	return installArchive(ctx, archive, target, work, true, nil)
 }
-func installArchive(ctx context.Context, archive, target, work string, release bool) error {
+func installArchive(ctx context.Context, archive, target, work string, release bool, hosted *hostedRelease) error {
 	unpack := filepath.Join(work, "extracted")
 	if e := fsutil.Extract(ctx, archive, unpack, "zip", nil); e != nil {
 		return e
@@ -147,7 +187,11 @@ func installArchive(ctx context.Context, archive, target, work string, release b
 		return e
 	}
 	if release {
-		_, e = ValidateReleaseAssets(root)
+		var m game.Manifest
+		m, e = ValidateReleaseAssets(root)
+		if e == nil && hosted != nil {
+			e = hosted.recordInstall(root, m)
+		}
 	} else {
 		_, e = ValidateAssets(root)
 	}

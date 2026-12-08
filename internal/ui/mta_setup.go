@@ -26,14 +26,22 @@ func (w *Window) showMTAInstallerGuideFor(environment multiplayer.Environment, r
 			w.ensureMTAFonts(environment, runner, start)
 		}
 	}, present: func(done func(string, bool)) func() {
-		setup := container.NewVBox(appwidget.GuideNotice("Same Steam prefix", "Uses the existing detected Proton prefix without recreating it or changing its architecture.", widget.MediumImportance), appwidget.GuideSection("Automatic fonts", appwidget.ModalText("Missing Tahoma regular/bold and Verdana are prepared automatically from original SourceForge packages. Packages and fonts are SHA-256 verified; existing fonts are not overwritten.")), appwidget.NewModalLink("Microsoft font terms", mustURL(mtafonts.FontTermsURL)))
+		runnerName := "Proton"
+		prefixDetail := "Uses the detected Steam prefix."
+		playStep := "Start MTA through the Steam launcher afterwards."
+		if environment.WinePrefix != "" {
+			runnerName = "Wine"
+			prefixDetail = "Uses the Wine prefix selected in Multiplayer."
+			playStep = "Use Play GTA with the optional mode chooser to start MTA afterwards."
+		}
+		setup := container.NewVBox(appwidget.GuideNotice(runnerName+" prefix", prefixDetail, widget.MediumImportance), appwidget.GuideSection("Automatic fonts", appwidget.ModalText("Missing Tahoma regular/bold and Verdana are prepared automatically from original SourceForge packages. Packages and fonts are SHA-256 verified; existing fonts are not overwritten.")), appwidget.NewModalLink("Microsoft font terms", mustURL(mtafonts.FontTermsURL)))
 		if warning := multiplayer.MTAProtonWarning(environment.CompatibilityTool); warning != "" {
 			setup.Add(appwidget.GuideNotice("Proton advisory", warning, widget.WarningImportance))
 		}
-		installer := container.NewVBox(appwidget.GuideSection("GTA folder", appwidget.GuideCode(w.window, environment.WindowsGameDir)), appwidget.GuideBullets("Keep MTA in its normal separate installation folder, not inside the GTA folder.", "Select the GTA folder shown above.", "Uncheck ‘Launch MTA’ when the installer finishes.", "Start MTA through the Steam launcher afterwards."), appwidget.GuideNotice("Best-effort Linux support", "Fonts, older-Proton HTTP problems, serial validation and server anti-cheat acceptance are separate issues. Do not apply old CEF/DLL workarounds indiscriminately.", widget.WarningImportance), appwidget.NewModalLink("Official Linux guide", mustURL(multiplayer.MTALinuxGuideURL)))
-		title := "Install MTA with Proton"
+		installer := container.NewVBox(appwidget.GuideSection("GTA folder", appwidget.GuideCode(w.window, environment.WindowsGameDir)), appwidget.GuideBullets("Keep MTA in its normal separate installation folder, not inside the GTA folder.", "Select the GTA folder shown above.", "Uncheck ‘Launch MTA’ when the installer finishes.", playStep), appwidget.GuideNotice("Best-effort Linux support", "Compatibility varies with the Wine or Proton runner and server anti-cheat settings.", widget.WarningImportance), appwidget.NewModalLink("Official Linux guide", mustURL(multiplayer.MTALinuxGuideURL)))
+		title := "Install MTA with " + runnerName
 		if version != "" {
-			title = "Install MTA " + version + " with Proton"
+			title = "Install MTA " + version + " with " + runnerName
 			installer.Add(appwidget.GuideNotice("Selected client: "+version, "Keep MTA San Andreas "+version+" separate from other installed versions. After setup, return to Manage… and choose Use "+version+" if you want it to become the active launcher client. Keep the game-client component enabled; install a dedicated server only if you intend to host.", widget.MediumImportance))
 		}
 		g := appwidget.ShowGuide(w.window, title, []appwidget.GuideStep{{Title: "Preparation", Summary: "Nothing is installed until you explicitly open setup.", Body: setup}, {Title: "In the official installer", Summary: "Keep these choices when setup opens.", Body: installer}})

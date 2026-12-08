@@ -21,6 +21,9 @@ var Icon []byte
 //go:embed splash.png
 var Splash []byte
 
+//go:embed rockstar-launcher-dusk.jpg
+var RockstarLauncherDusk []byte
+
 //go:embed steam-launcher-icon.png
 var SteamLauncherIcon []byte
 

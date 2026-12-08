@@ -5,7 +5,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/internal/assets" "$work/scripts" "$work/SA_STEAM/models" "$work/SA_STEAM_GERMAN/models" "$work/SA_10US/models"
-cp "$repo/scripts/verify-german-overlay.py" "$work/scripts/"
+cp "$repo/scripts/verify-german-overlay.py" "$repo/scripts/add-rgl-patches.py" "$work/scripts/"
 cp "$repo/generate_patches.sh" "$work/"
 cp "$repo/internal/assets/xdelta3_linux" "$work/internal/assets/"
 printf global > "$work/SA_STEAM/gta-sa.exe"
@@ -74,6 +74,48 @@ PY
 printf tampered > "$work/SA_STEAM_GERMAN/gta-sa.exe"
 if (cd "$work" && bash generate_patches.sh > run.log 2>&1); then
     echo 'generator accepted an unverified German overlay' >&2
+    exit 1
+fi
+test ! -e "$work/Patches/manifest.json"
+
+# RGL uses its own executable name and can reuse a Steam delta by source hash.
+printf global > "$work/SA_STEAM/gta-sa.exe"
+printf german > "$work/SA_STEAM_GERMAN/gta-sa.exe"
+rm "$work/SA_STEAM_GERMAN/german_r2_diff.json"
+mkdir -p "$work/SA_RGL/Models"
+printf rgl > "$work/SA_RGL/gta_sa.exe"
+printf 'shared Global/German source' > "$work/SA_RGL/Models/shared.img"
+printf 'RGL only' > "$work/SA_RGL/Models/rgl.img"
+printf 'RGL target' > "$work/SA_10US/models/rgl.img"
+printf 'launcher file' > "$work/SA_RGL/title.rgl"
+(cd "$work" && bash generate_patches.sh > run.log 2>&1)
+(cd "$repo" && go run ./cmd/patch-assets -target "$work/Patches" -verify -release > /dev/null)
+python3 - "$work/Patches/manifest.json" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+assert m['release_id'] == 'rgl-global-v2-complete'
+assert {v['id'] for v in m['source_versions']} == {'steam_r2_global', 'steam_r2_german', 'rgl_global'}
+files = {f['path']: f for f in m['files']}
+assert files['gta_sa.exe']['applicable_versions'] == ['rgl_global']
+assert len(files['models/shared.img']['sources']) == 1
+assert files['models/shared.img']['source_paths'] == {'rgl_global': 'Models/shared.img'}
+assert files['Models/rgl.img']['applicable_versions'] == ['rgl_global']
+assert 'title.rgl' not in files
+PY
+
+# The same source can generate a release without a Steam installation.
+mv "$work/SA_STEAM" "$work/steam_saved"
+(cd "$work" && bash generate_patches.sh > run.log 2>&1)
+(cd "$repo" && go run ./cmd/patch-assets -target "$work/Patches" -verify -release > /dev/null)
+python3 - "$work/Patches/manifest.json" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+assert [v['id'] for v in m['source_versions']] == ['rgl_global']
+assert all(f['applicable_versions'] == ['rgl_global'] for f in m['files'])
+PY
+rm "$work/SA_RGL/gta_sa.exe"
+if (cd "$work" && bash generate_patches.sh > run.log 2>&1); then
+    echo 'generator accepted an RGL source without a GTA executable' >&2
     exit 1
 fi
 test ! -e "$work/Patches/manifest.json"

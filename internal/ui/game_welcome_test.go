@@ -82,6 +82,23 @@ func TestGameWelcomeOffersPatchesBeforeRescanningWithoutManifest(t *testing.T) {
 	}
 }
 
+func TestRockstarInstallationOffersCopyAndVerifiedCopyOffersPlay(t *testing.T) {
+	w := newTestWindow(t)
+	verifiedTestGame(t, w)
+	w.rglGame, w.rglNeedsCopy, w.rglPatchSupport = true, true, true
+	w.readonly = true
+	w.refreshEnabled()
+	if w.rockstarHome.createCopy.Disabled() || w.rockstarHome.createCopy.Text != "Create moddable copy" || w.playRGL.Visible() || w.downgradeComplete() {
+		t.Fatal("Rockstar install did not offer to create a copy from a read-only source")
+	}
+	w.rglNeedsCopy = false
+	w.readonly = false
+	w.refreshEnabled()
+	if !w.playRGL.Visible() || w.playRGL.Disabled() || w.rockstarHome.createCopy.Visible() || !w.downgradeComplete() {
+		t.Fatal("verified Rockstar copy did not offer play")
+	}
+}
+
 func TestSetupUsesVerifiedRequirements(t *testing.T) {
 	w := newTestWindow(t)
 	cases := []struct {

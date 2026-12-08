@@ -7,7 +7,7 @@ Downgrade GTA San Andreas, install community fixes, and manage multiplayer clien
 [![AUR development package version](https://img.shields.io/aur/version/gtasa-open-downgrader-git?label=AUR%20git&logo=archlinux)](https://aur.archlinux.org/packages/gtasa-open-downgrader-git)
 [![Scoop package version](https://img.shields.io/scoop/v/gtasa-open-downgrader?bucket=https%3A%2F%2Fgithub.com%2Fxxanqw%2Fscoop-bucket&label=Scoop)](https://github.com/xxanqw/scoop-bucket/blob/main/bucket/gtasa-open-downgrader.json)
 
-**Supported:** NewSteam R2 Global and German → v1.0 US (Hoodlum). Other detected editions are not supported downgrade sources.
+Downgrade NewSteam R2 Global, NewSteam R2 German, and classic Rockstar Games Launcher Global to v1.0 US (Hoodlum). The published patch archive covers Steam. [Generate patches locally](docs/development.md#generate-patch-assets) for Rockstar Games Launcher Global.
 
 ## Download
 

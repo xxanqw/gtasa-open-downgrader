@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/xxanqw/gtasa-open-downgrader/internal/winedrive"
 )
 
 var (
@@ -327,45 +329,7 @@ func (p *ProtonContext) Run(ctx context.Context, exe string, args ...string) err
 // Proton prefix. The longest matching mapping wins, which normally resolves a
 // Steam library through Proton's Z: drive.
 func (p *ProtonContext) WindowsPath(hostPath string) (string, error) {
-	hostPath, err := filepath.Abs(hostPath)
-	if err != nil {
-		return "", err
-	}
-	if resolved, resolveErr := filepath.EvalSymlinks(hostPath); resolveErr == nil {
-		hostPath = resolved
-	}
-	dosDevices := filepath.Join(p.CompatDataPath, "pfx", "dosdevices")
-	entries, err := os.ReadDir(dosDevices)
-	if err != nil {
-		return "", fmt.Errorf("read Proton drive mappings: %w", err)
-	}
-	bestRoot, bestDrive := "", ""
-	for _, entry := range entries {
-		name := strings.ToLower(entry.Name())
-		if len(name) != 2 || name[1] != ':' || name[0] < 'a' || name[0] > 'z' {
-			continue
-		}
-		root, resolveErr := filepath.EvalSymlinks(filepath.Join(dosDevices, entry.Name()))
-		if resolveErr != nil {
-			continue
-		}
-		root, resolveErr = filepath.Abs(root)
-		if resolveErr != nil || !within(root, hostPath) || len(root) < len(bestRoot) {
-			continue
-		}
-		bestRoot, bestDrive = root, strings.ToUpper(name[:1])
-	}
-	if bestDrive == "" {
-		return "", fmt.Errorf("path %q is not available through the Proton prefix", hostPath)
-	}
-	relative, err := filepath.Rel(bestRoot, hostPath)
-	if err != nil {
-		return "", err
-	}
-	if relative == "." {
-		return bestDrive + `:\`, nil
-	}
-	return bestDrive + `:\` + strings.ReplaceAll(relative, string(filepath.Separator), `\`), nil
+	return winedrive.WindowsPath(filepath.Join(p.CompatDataPath, "pfx"), hostPath)
 }
 
 // EnsureDriveMapping gives a host directory its own visible drive in the
@@ -412,11 +376,6 @@ func (p *ProtonContext) EnsureDriveMapping(hostPath string) (string, error) {
 		return strings.ToUpper(string(drive)) + `:\`, nil
 	}
 	return "", fmt.Errorf("no free Proton drive letter is available for the GTA directory")
-}
-
-func within(root, candidate string) bool {
-	relative, err := filepath.Rel(root, candidate)
-	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
 // SetRegistryString uses the prefix's Windows reg.exe through the selected
