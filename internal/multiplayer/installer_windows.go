@@ -15,6 +15,13 @@ import (
 
 var shellExecuteEx = windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteExW")
 
+type installerExitCode uint32
+
+func (code installerExitCode) Error() string {
+	return fmt.Sprintf("installer exited with code %d", code)
+}
+func (code installerExitCode) ExitCode() int { return int(code) }
+
 // SHELLEXECUTEINFOW, including the process handle requested by NOCLOSEPROCESS.
 type shellExecuteInfo struct {
 	Size, Mask                        uint32
@@ -105,7 +112,7 @@ func runElevatedInstaller(ctx context.Context, directory, executable string, arg
 		return err
 	}
 	if code != 0 {
-		return fmt.Errorf("installer exited with code %d", code)
+		return installerExitCode(code)
 	}
 	return nil
 }

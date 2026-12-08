@@ -38,13 +38,13 @@ func TestInstallerProcessWaitAndExitCode(t *testing.T) {
 		if filepath.Clean(directory) != filepath.Clean(os.Getenv("GTASA_INSTALLER_DIRECTORY")) {
 			os.Exit(99)
 		}
-		os.Exit(23)
+		os.Exit(1223)
 	}
 	t.Setenv("GTASA_INSTALLER_CHILD", "1")
 	t.Setenv("GTASA_INSTALLER_DIRECTORY", filepath.Dir(os.Args[0]))
 	err := (DirectRunner{}).Run(context.Background(), os.Args[0], "-test.run=^TestInstallerProcessWaitAndExitCode$")
 	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 23 {
+	if !errors.As(err, &exit) || exit.ExitCode() != 1223 {
 		t.Fatalf("installer result=%v", err)
 	}
 }

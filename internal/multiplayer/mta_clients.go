@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -103,10 +104,23 @@ func SelectedMTAClient(environment Environment) Client {
 	}
 	return missing
 }
-func MTAInstallerResult(version string, environment Environment, runErr error) error {
+
+// RunMTAInstaller verifies the requested client and checks for installation
+// changes when the installer exits with a cancellation code.
+func RunMTAInstaller(ctx context.Context, runner Runner, version string, environment Environment, executable string, arguments ...string) error {
+	before, found := FindMTAInstallation(DetectMTAInstallations(environment), version)
+	var previous os.FileInfo
+	if found {
+		previous, _ = os.Stat(before.Executable)
+	}
+	runErr := runner.Run(ctx, executable, arguments...)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if runErr != nil {
 		var exit interface{ ExitCode() int }
-		if !errors.As(runErr, &exit) || exit.ExitCode() != 199 {
+		// Windows returns the full code. Wine runners can report its low byte.
+		if !errors.As(runErr, &exit) || (exit.ExitCode() != 1223 && exit.ExitCode() != 199) {
 			return runErr
 		}
 	}
@@ -123,6 +137,14 @@ func MTAInstallerResult(version string, environment Environment, runErr error) e
 	family, err := MTAExecutableFamily(client.Executable)
 	if err != nil || family != version {
 		return fmt.Errorf("requested MTA %s client family was not confirmed by executable VERSIONINFO", version)
+	}
+	if runErr != nil && found {
+		// A cancelled repair can leave a valid copy from before this run.
+		installed, err := os.Stat(client.Executable)
+		if err != nil || previous == nil || (os.SameFile(previous, installed) &&
+			previous.Size() == installed.Size() && previous.ModTime().Equal(installed.ModTime())) {
+			return runErr
+		}
 	}
 	return nil
 }

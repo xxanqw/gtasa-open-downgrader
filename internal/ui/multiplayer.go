@@ -458,16 +458,9 @@ func (w *Window) installMultiplayer(environment multiplayer.Environment, runner 
 				if err := verifiedMTA.Validate(ctx); err != nil {
 					return err
 				}
+				return multiplayer.RunMTAInstaller(ctx, runner, mtaRelease.Version, environment, path, arguments...)
 			}
-			runErr := runner.Run(ctx, path, arguments...)
-			if mtaRelease != nil {
-				if err := multiplayer.MTAInstallerResult(mtaRelease.Version, environment, runErr); err != nil {
-					return err
-				}
-			} else if err := multiplayer.InstallerResult(id, environment, runErr); err != nil {
-				return err
-			}
-			return nil
+			return multiplayer.InstallerResult(id, environment, runner.Run(ctx, path, arguments...))
 		}, func(error) {
 			w.scan()
 		})
