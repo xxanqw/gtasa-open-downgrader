@@ -126,7 +126,7 @@ func Ensure(ctx context.Context, client *http.Client, cache string, environment 
 			progress("Extracting MTA fonts", 0, 0)
 		}
 		if err := runner.Run(ctx, extractor, "/Y", "/E", "/L", windowsWork+`\fonts`, windowsWork+`\`+name); err != nil {
-			return fmt.Errorf("extract MTA fonts with the selected Proton build: %w", err)
+			return fmt.Errorf("extract MTA fonts in the selected prefix: %w", err)
 		}
 		if err := ctx.Err(); err != nil {
 			return err

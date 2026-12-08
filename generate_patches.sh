@@ -4,6 +4,7 @@ set -e
 
 STEAM_DIR="SA_STEAM"
 GERMAN_DIR="SA_STEAM_GERMAN"
+RGL_DIR="SA_RGL"
 V10_DIR="SA_10US"
 PATCHES_DIR="Patches"
 VARIANT_DIR="$PATCHES_DIR/variants/steam_r2_german"
@@ -27,11 +28,6 @@ if [ ! -f "$XDELTA_BIN" ]; then
 fi
 chmod +x "$XDELTA_BIN" 2>/dev/null || true
 
-if [ ! -d "$STEAM_DIR" ]; then
-    echo -e "${RED}Error: Steam directory '$STEAM_DIR' not found${NC}"
-    exit 1
-fi
-
 if [ ! -d "$V10_DIR" ]; then
     echo -e "${RED}Error: v1.0 US directory '$V10_DIR' not found${NC}"
     exit 1
@@ -41,6 +37,15 @@ mkdir -p "$PATCHES_DIR"
 mkdir -p "$TEMP_DIR"
 # An unsuccessful run must not leave a previously successful manifest publishable.
 rm -f "$PATCHES_DIR/manifest.json"
+if [ ! -d "$STEAM_DIR" ]; then
+    if [ ! -d "$RGL_DIR" ]; then
+        echo -e "${RED}Error: neither '$STEAM_DIR' nor '$RGL_DIR' was found${NC}"
+        exit 1
+    fi
+    python3 scripts/add-rgl-patches.py "$RGL_DIR" "$V10_DIR" "$PATCHES_DIR" "$XDELTA_BIN"
+    rm -rf "$TEMP_DIR"
+    exit 0
+fi
 if [ -f "$GERMAN_DIR/german_r2_diff.json" ]; then
     python3 scripts/verify-german-overlay.py "$STEAM_DIR" "$GERMAN_DIR"
 fi
@@ -71,7 +76,6 @@ echo -e "${YELLOW}Step 3: Comparing Global Steam files...${NC}"
 > "$TEMP_DIR/manifest_data.txt"
 
 GLOBAL_EXE_HASH=""
-TARGET_EXE_HASH=""
 FOUND_EXE=false
 
 for exe_name in "gta-sa.exe" "gta_sa.exe"; do
@@ -79,7 +83,6 @@ for exe_name in "gta-sa.exe" "gta_sa.exe"; do
         md5_steam=$(md5sum "$STEAM_DIR/$exe_name" | awk '{print $1}')
         md5_v10=$(md5sum "$V10_DIR/gta_sa.exe" | awk '{print $1}')
         if [ -z "$GLOBAL_EXE_HASH" ]; then GLOBAL_EXE_HASH="$md5_steam"; fi
-        TARGET_EXE_HASH="$md5_v10"
         if [ "$md5_steam" != "$md5_v10" ]; then
             echo "$exe_name|$md5_steam|$md5_v10|copy" >> "$TEMP_DIR/manifest_data.txt"
             FOUND_EXE=true
@@ -89,7 +92,6 @@ done
 
 if [ "$FOUND_EXE" = false ] && [ -f "$V10_DIR/gta_sa.exe" ]; then
     md5_v10=$(md5sum "$V10_DIR/gta_sa.exe" | awk '{print $1}')
-    TARGET_EXE_HASH="$md5_v10"
     echo "gta_sa.exe|MISSING|$md5_v10|copy" >> "$TEMP_DIR/manifest_data.txt"
 fi
 
@@ -254,8 +256,12 @@ if [ "$FAILED" -gt 0 ]; then
 fi
 
 echo -e "${YELLOW}Step 6: Generating manifest.json (v2.1)...${NC}"
+MANIFEST_PATH="$PATCHES_DIR/manifest.json"
+if [ -d "$RGL_DIR" ]; then
+    MANIFEST_PATH="$TEMP_DIR/steam_manifest.json"
+fi
 
-python3 - << 'EOF' "$TEMP_DIR" "$PATCHES_DIR" "$COMMON_COUNT" "$IDENTICAL" "$FAILED" "$TOTAL_SIZE_ORIGINAL" "$TOTAL_SIZE_PATCHES" "$GLOBAL_EXE_HASH" "$GERMAN_EXE_HASH" "$TARGET_EXE_HASH"
+python3 - << 'EOF' "$TEMP_DIR" "$PATCHES_DIR" "$COMMON_COUNT" "$IDENTICAL" "$FAILED" "$TOTAL_SIZE_ORIGINAL" "$TOTAL_SIZE_PATCHES" "$GLOBAL_EXE_HASH" "$GERMAN_EXE_HASH" "$MANIFEST_PATH"
 import sys
 import os
 import json
@@ -270,7 +276,7 @@ total_size_orig = int(sys.argv[6])
 total_size_patches = int(sys.argv[7])
 global_exe_hash = sys.argv[8] if len(sys.argv) > 8 else ""
 german_exe_hash = sys.argv[9] if len(sys.argv) > 9 else ""
-target_exe_hash = sys.argv[10] if len(sys.argv) > 10 else ""
+manifest_path = sys.argv[10]
 
 source_versions = []
 if global_exe_hash:
@@ -402,9 +408,15 @@ manifest = {
     "files": file_list
 }
 
-with open(os.path.join(patches_dir, "manifest.json"), "w") as f:
+with open(manifest_path, "w") as f:
     json.dump(manifest, f, indent=2)
 EOF
+
+if [ -d "$RGL_DIR" ]; then
+    python3 scripts/add-rgl-patches.py "$RGL_DIR" "$V10_DIR" "$PATCHES_DIR" "$XDELTA_BIN" --base-manifest "$MANIFEST_PATH"
+    rm -rf "$TEMP_DIR"
+    exit 0
+fi
 
 echo -e "  ${GREEN}✓${NC} $PATCHES_DIR/manifest.json"
 echo ""

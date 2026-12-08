@@ -71,6 +71,12 @@ func (l *utilityRowLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 	appwidget.Relayout(actions)
 }
 
+func (w *Window) retiredTranslationSection() (fyne.CanvasObject, *appwidget.Button) {
+	remove := appwidget.NewButton("Remove translation…", func() { w.uninstallMod(mods.SanLtdRussian) })
+	section := utilitySection("Retired translation", utilityRow("SanLtd Russian", "ELL includes Russian. Remove this older translation only if you no longer need it.", remove))
+	return section, remove
+}
+
 func (w *Window) buildRecoveryPage() fyne.CanvasObject {
 	restore := appwidget.NewButtonWithIcon("Restore original files", theme.HistoryIcon(), func() { w.runHubTool("Restore downgrade backups") })
 	deleteBackups := appwidget.NewButton("Delete backups…", func() { w.runHubTool("Delete downgrade backups") })
@@ -78,8 +84,7 @@ func (w *Window) buildRecoveryPage() fyne.CanvasObject {
 	deleteBackups.Importance = widget.DangerImportance
 	clearData.Importance = widget.DangerImportance
 	w.recoveryActions = []fyne.Disableable{restore, deleteBackups, clearData}
-	w.legacyRussianRemove = appwidget.NewButton("Remove translation…", func() { w.uninstallMod(mods.SanLtdRussian) })
-	w.legacyRussianSection = utilitySection("Retired translation", utilityRow("SanLtd Russian", "ELL includes Russian. Remove this older translation only if you no longer need it.", w.legacyRussianRemove))
+	w.legacyRussianSection, w.legacyRussianRemove = w.retiredTranslationSection()
 	w.legacyRussianSection.Hide()
 	return w.hubPage(
 		utilityHeading("Recovery"),

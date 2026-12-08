@@ -65,6 +65,7 @@ func (w *Window) buildHub() fyne.CanvasObject {
 	w.setupGuide = w.gameWelcome.root
 	w.hubBackups = hubText("Scan a game to check for downgrade backups.")
 	w.patchButton = appwidget.NewButtonWithIcon("Download patches", theme.DownloadIcon(), w.downloadPatches)
+	w.buildRGLGameControls()
 	fileResults := container.NewThemeOverride(container.New(&fileTableLayout{table: w.table, detailed: func() bool { return w.checksums }}, w.table), fileTableTheme{w.app.Settings().Theme()})
 	copyDetails := appwidget.NewButtonWithIcon("Copy file report", theme.ContentCopyIcon(), func() {
 		w.window.Clipboard().SetContent(fileReport(w.rows))
@@ -75,12 +76,12 @@ func (w *Window) buildHub() fyne.CanvasObject {
 	w.fileControls = container.NewBorder(nil, nil, w.checksumCheck, container.NewHBox(copyDetails), layout.NewSpacer())
 	downgradeBody := container.NewBorder(
 		container.NewVBox(
-			w.hubReadiness, w.patchButton, w.fileControls,
+			w.rglManage, w.hubReadiness, w.patchButton, w.fileControls,
 		),
 		nil, nil, nil, fileResults,
 	)
 	w.gameResults = container.New(layout.NewCustomPaddedLayout(10, 8, 14, 14), newFramedPanel(container.New(layout.NewCustomPaddedLayout(12, 12, 14, 14), downgradeBody)))
-	downgrade := container.NewStack(w.setupGuide, w.gameResults)
+	downgrade := container.NewStack(w.setupGuide, w.gameResults, w.rockstarHome.root)
 
 	modToolbar := container.New(layout.NewCustomPaddedLayout(4, 0, 14, 14), container.NewVBox(
 		container.New(modSelectionToolbarLayout{}, styleInput(w.modFilter), w.updateModsButton, w.modSelection, w.bulkActions),
@@ -134,7 +135,7 @@ func (w *Window) showHub(page string) {
 	if w.modFilter != nil {
 		w.modFilter.closePopup()
 	}
-	if w.hubPages == nil || w.hubPages[page] == nil || requiresDowngradePage(page) && !w.downgradeComplete() {
+	if w.hubPages == nil || w.hubPages[page] == nil || !w.canOpenHub(page) {
 		return
 	}
 	for name, content := range w.hubPages {
@@ -148,7 +149,7 @@ func (w *Window) showHub(page string) {
 	if page == hubMods && w.modTable != nil {
 		w.modTable.Refresh()
 	}
-	if page == hubDowngrade && strings.TrimSpace(w.path.Text) != "" {
+	if page == hubDowngrade && w.gameResults.Visible() && strings.TrimSpace(w.path.Text) != "" {
 		w.gameHeader.Show()
 	} else {
 		w.gameHeader.Hide()
@@ -172,18 +173,21 @@ func (w *Window) refreshFooterActions() {
 	if w.footerActions == nil {
 		return
 	}
-	if w.hubSelected == hubDowngrade && !w.busy && len(w.rows) > 0 && w.scanPath == w.path.Text {
-		w.downgrade.Show()
-	} else {
-		w.downgrade.Hide()
-	}
+	showActions := w.hubSelected == hubDowngrade && !w.rglGame && !w.busy && len(w.rows) > 0 && w.scanPath == w.path.Text
+	setVisible(w.downgrade, showActions)
 	w.footerLogButton.Show()
 	w.footerActions.Refresh()
 	w.footer.Refresh()
 }
 
-func requiresDowngradePage(page string) bool {
-	return page == hubMods || page == hubMultiplayer
+func (w *Window) canOpenHub(page string) bool {
+	switch page {
+	case hubMods, hubMultiplayer:
+		return w.downgradeComplete()
+	case hubRecovery:
+		return !w.rglGame
+	}
+	return true
 }
 
 // A successful operation is not enough: use a fresh scan of this folder's
@@ -214,7 +218,7 @@ func validMD5(hash string) bool {
 }
 
 func (w *Window) downgradeComplete() bool {
-	return w.scanPath != "" && w.scanPath == w.path.Text && verifiedDowngrade(w.rows)
+	return !w.rglNeedsCopy && w.scanPath != "" && w.scanPath == w.path.Text && verifiedDowngrade(w.rows)
 }
 
 func (w *Window) refreshHubNavigation() {
@@ -222,10 +226,12 @@ func (w *Window) refreshHubNavigation() {
 		return
 	}
 	complete := w.downgradeComplete()
-	if !complete && requiresDowngradePage(w.hubSelected) {
+	if !w.canOpenHub(w.hubSelected) {
 		w.showHub(hubDowngrade)
 	}
+	setVisible(w.hubNav[hubRecovery], !w.rglGame)
 	for _, page := range []string{hubMods, hubMultiplayer} {
+		setVisible(w.hubNav[page], !w.rglNeedsCopy)
 		if complete {
 			w.hubNav[page].Enable()
 		} else {
@@ -235,6 +241,9 @@ func (w *Window) refreshHubNavigation() {
 }
 
 func (w *Window) runHubTool(name string) {
+	if !w.gameToolAvailable(name) {
+		return
+	}
 	if toolNeedsDowngrade(name) && !w.downgradeComplete() {
 		w.info("Downgrade required", "Finish downgrading and scan the game before using this tool.")
 		return
@@ -293,7 +302,21 @@ func (w *Window) refreshHub() {
 		} else {
 			w.hubReadiness.SetText("Scan this folder to check the game version and files.")
 		}
-	case w.readonly:
+	case w.rglNeedsCopy && w.rglPatchSupport:
+		w.hubReadiness.SetText("Create a separate copy for mods and multiplayer.")
+	case w.rglNeedsCopy && !w.rglBundle:
+		w.hubReadiness.SetText("Install the v2.1 bundle with Rockstar patches to create a copy.")
+	case w.rglNeedsCopy:
+		w.hubReadiness.SetText("This Rockstar release could not be verified. Open Manage install to check the files.")
+	case w.rglGame && w.downgradeComplete():
+		w.hubReadiness.SetText("v1.0 US verified. This copy is ready to play.")
+	case w.rglGame && w.patchDir == "":
+		w.hubReadiness.SetText("Install patches to verify this moddable copy.")
+	case w.rglGame && missing > 0:
+		w.hubReadiness.SetText("Some files are missing from this copy. Open Manage install to check the files.")
+	case w.rglGame && !w.readonly && (pending > 0 || modified > 0):
+		w.hubReadiness.SetText("Repair this moddable copy before playing.")
+	case w.readonly && !w.rglNeedsCopy:
 		w.hubReadiness.SetText("This game folder is read-only. Choose a writable installation before changing files.")
 	case w.patchDir == "":
 		w.hubReadiness.SetText("Patch assets are missing or outdated. Download v2.1 to downgrade this game.")
@@ -313,7 +336,7 @@ func (w *Window) refreshHub() {
 	// The file state and footer action already express the normal ready state.
 	// Reserve this line for blockers, unusual scans and active operations.
 	wasVisible := w.hubReadiness.Visible()
-	if !w.busy && w.operationOutcome == "" && (!ready || (ready && !w.downgradeComplete()) || (ready && (w.readonly || w.patchDir == ""))) {
+	if !w.busy && (w.rglGame || (w.operationOutcome == "" && (!ready || !w.downgradeComplete() || w.readonly || w.patchDir == ""))) {
 		w.hubReadiness.Show()
 	} else {
 		w.hubReadiness.Hide()
@@ -321,36 +344,26 @@ func (w *Window) refreshHub() {
 	if wasVisible != w.hubReadiness.Visible() && w.hubPages != nil {
 		w.hubPages[hubDowngrade].Refresh() // Reclaim or reserve the row above the hash table.
 	}
-	showWelcome := len(w.rows) == 0 || (w.busy && w.setupActivity == setupScanning)
+	rglIdentified := ready && w.rglGame
+	showWelcome := (!rglIdentified && len(w.rows) == 0) || (w.busy && (w.setupActivity == setupScanning || rglIdentified && w.setupActivity != setupIdle))
+	showResults := !showWelcome && (!rglIdentified || w.rglDetailsOpen)
 	w.gameWelcome.refresh(w)
-	if showWelcome {
-		w.setupGuide.Show()
-		w.gameResults.Hide()
+	setVisible(w.setupGuide, showWelcome)
+	setVisible(w.gameResults, showResults)
+	if !showResults {
 		w.hubReadiness.Hide()
-	} else {
-		w.setupGuide.Hide()
-		w.gameResults.Show()
 	}
-	if w.hubSelected == hubDowngrade && strings.TrimSpace(w.path.Text) != "" && len(w.rows) > 0 && !(w.busy && w.setupActivity == setupScanning) {
-		w.gameHeader.Show()
-	} else {
-		w.gameHeader.Hide()
-	}
-	if !showWelcome {
-		w.fileControls.Show()
-		w.fileResults.Show()
-	} else {
-		w.fileControls.Hide()
-		w.fileResults.Hide()
-	}
-
-	if w.patchDir == "" && !w.busy && ready {
-		w.patchButton.Show()
-	} else {
-		w.patchButton.Hide()
-	}
+	setVisible(w.gameHeader, w.hubSelected == hubDowngrade && showResults && strings.TrimSpace(w.path.Text) != "")
+	showFiles := showResults && len(w.rows) > 0
+	setVisible(w.fileControls, showFiles)
+	setVisible(w.fileResults, showFiles)
+	setVisible(w.patchButton, showResults && !w.rglGame && !w.busy && ready && w.patchDir == "")
 	if ready && !w.readonly && (len(w.rows) == 0 || unknown > 0 || missing > 0 || (pending == 0 && modified == 0)) {
 		w.downgrade.Disable()
+	}
+	w.refreshRGLGameControls(rglIdentified && !showWelcome)
+	if rglIdentified && showResults {
+		w.gameResults.Refresh()
 	}
 	backups := ready && hasDowngradeBackups(w.scanPath)
 	for index, action := range w.recoveryActions {

@@ -64,6 +64,11 @@ type Window struct {
 	gameSetupError                                  error
 	patchSetupError                                 error
 	fileControls, fileResults                       fyne.CanvasObject
+	rockstarHome                                    *rockstarLauncher
+	rglManage, rglWineSummary                       fyne.CanvasObject
+	rglWinePath                                     *widget.Label
+	rglBack                                         *appwidget.Button
+	rglDetailsOpen                                  bool
 	progress                                        *thinProgress
 	table                                           *readOnlyTable
 	rows                                            []game.Row
@@ -71,12 +76,16 @@ type Window struct {
 	controls, postDowngradeActions                  []fyne.Disableable
 	cancelButton                                    *appwidget.Button
 	downgrade, install, updateModsButton, reinstall *appwidget.Button
+	playRGL                                         *appwidget.Button
 	cancel                                          context.CancelFunc
 	busy, closing, readonly, dependencies           bool
 	generation                                      int
 	installedModCount                               int
 	warned                                          map[string]bool
 	scanPath                                        string
+	rglGame, rglNeedsCopy, rglPatchSupport          bool
+	rglCopyFrom                                     string
+	rglBundle, rglRestoreAvailable                  bool
 	transferLabel                                   string
 	updateButton                                    *appwidget.Button
 	appInstallation                                 updater.Installation
@@ -114,10 +123,14 @@ type Window struct {
 	bulkActions                                     *fyne.Container
 	bulkRemove, bulkClear                           *appwidget.Button
 
-	modTooltipLayer      *fyne.Container
-	recoveryActions      []fyne.Disableable
-	legacyRussianRemove  *appwidget.Button
-	legacyRussianSection fyne.CanvasObject
+	modTooltipLayer                                    *fyne.Container
+	recoveryActions                                    []fyne.Disableable
+	rglAdvanced, steamTool, registryTool, shortcutTool fyne.CanvasObject
+	rglRestore                                         *appwidget.Button
+	legacyRussianRemove                                *appwidget.Button
+	legacyRussianSection                               fyne.CanvasObject
+	rglLegacyRussianSection                            fyne.CanvasObject
+	rglLegacyRussianRemove                             *appwidget.Button
 }
 
 func Run(gamePath, patchPath string) {
@@ -214,6 +227,9 @@ func newWindow(a fyne.App, journal *applog.Journal) *Window {
 			w.operationOutcome = ""
 		}
 		w.scanPath = ""
+		w.rglGame, w.rglNeedsCopy, w.rglPatchSupport = false, false, false
+		w.rglCopyFrom = ""
+		w.rglBundle, w.rglRestoreAvailable, w.rglDetailsOpen = false, false, false
 		w.gameSetupError = nil
 		w.installedModCount = 0
 		w.installedMods = map[string]bool{}
@@ -323,6 +339,9 @@ func newWindow(a fyne.App, journal *applog.Journal) *Window {
 	}
 	w.downgrade = appwidget.NewButtonWithIcon("Review downgrade", theme.MediaPlayIcon(), w.apply)
 	w.downgrade.Importance = widget.HighImportance
+	w.playRGL = appwidget.NewButtonWithIcon("Play GTA", theme.MediaPlayIcon(), w.playRGLGame)
+	w.playRGL.Importance = widget.HighImportance
+	w.playRGL.Hide()
 	w.install = appwidget.NewButtonWithIcon("Install selected", theme.DownloadIcon(), func() { w.installMods(false) })
 	w.install.Importance = widget.HighImportance
 	w.updateModsButton = appwidget.NewButtonWithIcon("Update mods", theme.ViewRefreshIcon(), w.updateMods)
@@ -416,12 +435,24 @@ func (w *Window) refreshEnabled() {
 			c.Enable()
 		}
 	}
-	ready := w.scanPath != "" && w.scanPath == w.path.Text && !w.readonly && !w.busy && !w.promptActive
+	scanReady := w.scanPath != "" && w.scanPath == w.path.Text && !w.busy && !w.promptActive
+	ready := scanReady && !w.readonly
 	complete := w.downgradeComplete()
-	if ready && w.patchDir != "" {
+	canReview := ready
+	if w.rglNeedsCopy {
+		canReview = scanReady && w.rglPatchSupport
+	}
+	if canReview && w.patchDir != "" {
 		w.downgrade.Enable()
 	} else {
 		w.downgrade.Disable()
+	}
+	if w.playRGL != nil {
+		if complete && !w.busy && !w.promptActive {
+			w.playRGL.Enable()
+		} else {
+			w.playRGL.Disable()
+		}
 	}
 	for _, b := range []*appwidget.Button{w.install, w.updateModsButton, w.reinstall} {
 		if ready && complete {
@@ -452,18 +483,19 @@ func (w *Window) refreshEnabled() {
 	}
 	w.refreshModBatch()
 	if w.legacyRussianSection != nil {
-		if w.installedMods[mods.SanLtdRussian] {
-			w.legacyRussianSection.Show()
-		} else {
-			w.legacyRussianSection.Hide()
-		}
-		if ready && complete && w.installedMods[mods.SanLtdRussian] {
-			w.legacyRussianRemove.Enable()
-		} else {
-			w.legacyRussianRemove.Disable()
+		installed := w.installedMods[mods.SanLtdRussian]
+		setVisible(w.legacyRussianSection, installed && !w.rglGame)
+		setVisible(w.rglLegacyRussianSection, installed && w.rglGame)
+		for _, action := range []*appwidget.Button{w.legacyRussianRemove, w.rglLegacyRussianRemove} {
+			if ready && complete && installed {
+				action.Enable()
+			} else {
+				action.Disable()
+			}
 		}
 	}
 	w.refreshMultiplayerControls()
+	w.refreshGameTools()
 	w.refreshHubNavigation()
 	w.refreshHub()
 	w.refreshWorkspace()
@@ -580,6 +612,18 @@ func (w *Window) start() {
 			_, prepareError = patch.ValidateReleaseAssets(dir)
 		} else {
 			dir, prepareError = assets.PatchDirectory(ctx, w.cache)
+			if prepareError == nil {
+				target := filepath.Join(w.cache, "Patches")
+				updated, err := patch.RefreshAssets(ctx, w.client, download.PatchURL, dir, target, func(d, t int64) {
+					w.report("Updating patch assets", d, t)
+				})
+				if err != nil && ctx.Err() == nil {
+					w.logs.Record("WARN", "Patch update check: "+err.Error())
+				}
+				if updated {
+					dir = target
+				}
+			}
 		}
 		return ctx.Err()
 	}, func(e error) {
@@ -621,6 +665,8 @@ func (w *Window) scan() {
 	dir := w.patchDir
 	var result game.Scan
 	var tracker mods.Tracker
+	var rglSource string
+	var rglOriginal, rglBundle, rglRestore bool
 	w.gameSetupError = nil
 	activity, title := setupScanning, "Scanning game files"
 	if dir == "" {
@@ -637,10 +683,25 @@ func (w *Window) scan() {
 			if e != nil {
 				return e
 			}
+			for _, edition := range m.SourceVersions {
+				if edition.ID == game.RGLGlobalEdition {
+					rglBundle = true
+					break
+				}
+			}
 		}
 		result, e = game.Inspect(ctx, root, m, func(i, n int) { w.post(func() { w.setProgress(float64(i) / float64(n)) }) })
 		if e != nil {
 			return e
+		}
+		rglSource, e = patch.RGLCopySource(root)
+		if e != nil {
+			return e
+		}
+		marker, markerErr := os.Stat(filepath.Join(root, "title.rgl"))
+		rglOriginal = rglSource == "" && ((markerErr == nil && marker.Mode().IsRegular()) || result.Version == game.RGLGlobalName)
+		if !rglOriginal && (rglSource != "" || result.SourceEdition == game.RGLGlobalEdition) {
+			rglRestore = patch.HasRestoreBackups(ctx, root)
 		}
 		tracker, e = mods.LoadTracker(root)
 		return e
@@ -659,6 +720,11 @@ func (w *Window) scan() {
 		}
 		w.logs.Record("INFO", fmt.Sprintf("Game scan: %s · %s · read-only=%t", root, result.Version, result.ReadOnly))
 		w.scanPath = root
+		w.rglCopyFrom = rglSource
+		w.rglPatchSupport = result.SourceEdition == game.RGLGlobalEdition
+		w.rglNeedsCopy = rglOriginal
+		w.rglGame = rglOriginal || w.rglPatchSupport || rglSource != ""
+		w.rglBundle, w.rglRestoreAvailable = rglBundle, rglRestore
 		w.installedModCount = 0
 		w.installedMods = map[string]bool{}
 		for _, name := range tracker.Installed {
@@ -672,7 +738,14 @@ func (w *Window) scan() {
 		}
 		w.readonly = result.ReadOnly
 		w.rows = result.Rows
-		if verifiedDowngrade(result.Rows) && w.lastDowngradeOutcome != "" {
+		if w.rglGame {
+			switch {
+			case w.downgradeComplete() || w.lastDowngradeOutcome == "Scan again to verify the downgrade before using Mods or Multiplayer.":
+				w.lastDowngradeOutcome = ""
+			case w.lastDowngradeOutcome == downgradeVerifyPending:
+				w.lastDowngradeOutcome = "The moddable copy could not be verified. Open Manage install to see which files need attention."
+			}
+		} else if verifiedDowngrade(result.Rows) && w.lastDowngradeOutcome != "" {
 			w.lastDowngradeOutcome = "Downgrade verified. Original game files remain in backups/."
 		} else if w.lastDowngradeOutcome == downgradeVerifyPending {
 			w.lastDowngradeOutcome = "Downgrade is not fully verified. Review the hash results or use Recovery."
@@ -887,23 +960,64 @@ func (w *Window) modEvent(name, status string, done, total int64) {
 	w.report(name+" · "+status, done, total)
 }
 func (w *Window) launchAdvice(selected []string) {
-	if runtime.GOOS != "linux" || len(selected) == 0 {
+	if runtime.GOOS != "linux" || len(selected) == 0 || w.rglGame {
 		return
 	}
 	w.launchOptions()
 }
+
+func (w *Window) playRGLGame() {
+	if !w.rglGame || !w.downgradeComplete() {
+		return
+	}
+	root, source := w.scanPath, w.rglCopyFrom
+	prefix := w.rglWinePrefix(root)
+	if source == "" {
+		source = root
+	}
+	w.run("Starting GTA San Andreas", func(ctx context.Context) error {
+		return platform.StartRGLGame(ctx, root, source, prefix)
+	}, nil)
+}
+
 func (w *Window) apply() {
 	root, dir := w.scanPath, w.patchDir
 	if root == "" || dir == "" {
 		return
 	}
-	w.prompt(promptRequest{kind: promptConfirm, title: "Review downgrade", modal: downgradeReviewModal(root, w.version.Text, w.rows), accept: "Downgrade game", dismiss: "Cancel", done: func(_ string, ok bool) {
+	if w.rglNeedsCopy {
+		if !w.rglPatchSupport {
+			w.error(fmt.Errorf("import the patch bundle that includes Rockstar Games Launcher Global"))
+			return
+		}
+		home, _ := os.UserHomeDir()
+		w.chooseFolder("Choose a location for the moddable copy", home, func(parent string) {
+			w.reviewAndApply(root, dir, filepath.Join(parent, "GTA San Andreas (Modded)"))
+		})
+		return
+	}
+	w.reviewAndApply(root, dir, "")
+}
+
+func (w *Window) reviewAndApply(root, dir, destination string) {
+	title, accept, operation := "Review downgrade", "Downgrade game", "Downgrading game"
+	var review *appwidget.ModalOptions
+	if destination != "" {
+		title, accept, operation = "Review moddable copy", "Create copy", prepareRGLCopyOperation
+		review = moddableCopyReviewModal(root, destination, w.rows)
+	} else {
+		review = downgradeReviewModal(root, w.version.Text, w.rows)
+		if w.rglGame {
+			review.Sections[1].Content = promptText("Original-file backups for this copy are available under Tools → Advanced after patching.")
+		}
+	}
+	w.prompt(promptRequest{kind: promptConfirm, title: title, modal: review, accept: accept, dismiss: "Cancel", done: func(_ string, ok bool) {
 		if !ok {
 			return
 		}
 		proceed := func() {
 			w.lastDowngradeOutcome = ""
-			w.run("Downgrading game", func(ctx context.Context) error {
+			w.run(operation, func(ctx context.Context) error {
 				m, e := game.Load(filepath.Join(dir, "manifest.json"))
 				if e != nil {
 					return e
@@ -913,7 +1027,7 @@ func (w *Window) apply() {
 					return e
 				}
 				defer cleanup()
-				_, e = (patch.Engine{Xdelta: bin}).Apply(ctx, root, dir, m, func(i int, status, message string) {
+				progress := func(i int, status, message string) {
 					w.post(func() {
 						if i < len(w.rows) {
 							w.rows[i].Status = status
@@ -928,11 +1042,22 @@ func (w *Window) apply() {
 							w.logs.Record("INFO", m.Files[i].Path+": "+message)
 						}
 					})
-				})
+				}
+				engine := patch.Engine{Xdelta: bin}
+				if destination != "" {
+					return engine.ApplyToRGLCopy(ctx, root, destination, dir, m, progress)
+				}
+				_, e = engine.Apply(ctx, root, dir, m, progress)
 				return e
 			}, func(e error) {
 				if e == nil {
+					if destination != "" {
+						w.path.SetText(destination)
+					}
 					w.lastDowngradeOutcome = downgradeVerifyPending
+				} else if destination != "" {
+					w.lastDowngradeOutcome = "Choose a destination to try creating the moddable copy again."
+					w.showHub(hubDowngrade)
 				} else {
 					w.lastDowngradeOutcome = "Operation stopped; completed changes and backups remain. Review files or Recovery."
 					w.showHub(hubDowngrade)
@@ -949,8 +1074,13 @@ func (w *Window) downloadPatches() {
 	}
 	w.patchSetupError = nil
 	target := filepath.Join(w.cache, "Patches")
+	rgl := w.rglGame
 	w.runSetup(setupInstallingPatches, "Downloading patch assets", func(ctx context.Context) error {
-		return patch.DownloadAssets(ctx, w.client, download.PatchURL, target, func(d, t int64) { w.report("Downloading Patches_v2.1.zip", d, t) })
+		progress := func(d, t int64) { w.report("Downloading Patches_v2.1.zip", d, t) }
+		if rgl {
+			return patch.DownloadRockstarAssets(ctx, w.client, target, progress)
+		}
+		return patch.DownloadAssets(ctx, w.client, download.PatchURL, target, progress)
 	}, func(e error) {
 		w.patchSetupError = e
 		if e == nil {

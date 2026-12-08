@@ -48,7 +48,20 @@ go run ./cmd/patch-assets
 
 On Windows, use `.\scripts\build.ps1 offline` for the second command. To import a local patch ZIP instead, run `go run ./cmd/patch-assets -archive "/path/to/Patches.zip"`. Allow several GiB of free disk space.
 
-To generate patches from your own clean game copies, use [generate_patches.sh](../generate_patches.sh) or [generate_patches.ps1](../generate_patches.ps1). Do not commit game files or generated patches.
+### Generate patch assets
+
+Place clean game copies in these directories at the repository root.
+
+| Directory | Edition |
+| --- | --- |
+| `SA_10US` | v1.0 US (Hoodlum), the downgrade target |
+| `SA_RGL` | Classic Rockstar Games Launcher Global |
+| `SA_STEAM` | NewSteam R2 Global |
+| `SA_STEAM_GERMAN` | NewSteam R2 German, when generating Steam patches |
+
+For RGL Global on its own, use `SA_RGL` and `SA_10US`. When `SA_STEAM` is present, the generator includes the supplied Steam editions in the same manifest. Run `./generate_patches.sh` on Linux or `.\generate_patches.ps1` on Windows. RGL patch generation requires Python 3.8 or later on `PATH`.
+
+The generator writes to `Patches/`. In the app, choose **Tools → Select patches folder**, select that directory, then choose your RGL game folder. You can also launch from the repository root with `go run ./cmd/downgrader -patches Patches`. The game files and generated patches are ignored by Git.
 
 ### Checks
 

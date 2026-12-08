@@ -18,6 +18,7 @@ omp-launcher.log
 Patches/
 SA_STEAM/
 SA_STEAM_GERMAN/
+SA_RGL/
 SA_10US/
 .temp_patch_gen/
 .patch-download-*/

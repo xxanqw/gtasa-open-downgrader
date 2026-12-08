@@ -75,7 +75,7 @@ func (e Engine) Apply(ctx context.Context, root, assets string, m game.Manifest,
 		if progress != nil {
 			progress(i, "Backup & patching…", "")
 		}
-		err := e.applyFile(ctx, root, assets, f)
+		err := e.applyFile(ctx, root, assets, f, f.PathForEdition(edition))
 		if err != nil {
 			if ctx.Err() != nil {
 				return result, ctx.Err()
@@ -94,10 +94,10 @@ func (e Engine) Apply(ctx context.Context, root, assets string, m game.Manifest,
 	}
 	return result, errors.Join(failures...)
 }
-func (e Engine) applyFile(ctx context.Context, root, assets string, f game.File) (resultErr error) {
+func (e Engine) applyFile(ctx context.Context, root, assets string, f game.File, rel string) (resultErr error) {
 	ctx, finish := applog.Begin(ctx, "patch.file", "path", f.Path, "action", f.Action, "target_md5", f.TargetHash)
 	defer func() { finish(resultErr) }()
-	src, err := game.Source(root, f.Path)
+	src, err := game.Source(root, rel)
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func (e Engine) applyFile(ctx context.Context, root, assets string, f game.File)
 	}
 	targets := []string{filepath.Base(src)}
 	if !game.IsEXE(f.Path) {
-		targets = []string{f.Path}
+		targets = []string{rel}
 	} else if !entrypoint.MetadataPresent(root) {
 		targets = append(targets, game.OtherEXE(filepath.Base(src)))
 	}
@@ -260,19 +260,14 @@ func Backup(ctx context.Context, root, rel string) (resultErr error) {
 	}
 	return fsutil.Write(ctx, idx, 0644, func(w io.Writer) error { _, e := w.Write(data); return e })
 }
-func Revert(ctx context.Context, root string, progress func(int, int)) (resultErr error) {
-	ctx, finish := applog.Begin(ctx, "backup.restore", "root", root)
-	defer func() { finish(resultErr) }()
+func restoreEntries(ctx context.Context, root string) (map[string]original, error) {
 	backup, e := fsutil.Join(root, "backups")
 	if e != nil {
-		return e
-	}
-	if _, e = os.Stat(backup); e != nil {
-		return e
+		return nil, e
 	}
 	m, e := readIndex(root)
 	if e != nil {
-		return e
+		return nil, e
 	}
 	// Include backups produced by Python, which did not have an index.
 	e = filepath.WalkDir(backup, func(p string, d os.DirEntry, err error) error {
@@ -303,6 +298,50 @@ func Revert(ctx context.Context, root string, progress func(int, int)) (resultEr
 		}
 		return nil
 	})
+	if e != nil {
+		return nil, e
+	}
+	return m, nil
+}
+
+// HasRestoreBackups reports whether the game has usable original-file backups.
+func HasRestoreBackups(ctx context.Context, root string) bool {
+	entries, err := restoreEntries(ctx, root)
+	if err != nil {
+		return false
+	}
+	hasOriginal := false
+	launcher := entrypoint.MetadataPresent(root)
+	for path, entry := range entries {
+		if launcher && path == entrypoint.SteamExecutable {
+			continue
+		}
+		if _, err := fsutil.Join(root, path); err != nil {
+			return false
+		}
+		if entry.Existed {
+			backup, err := fsutil.Join(root, "backups/"+path)
+			if err != nil {
+				return false
+			}
+			info, err := os.Stat(backup)
+			if err != nil || !info.Mode().IsRegular() {
+				return false
+			}
+			hasOriginal = true
+		}
+	}
+	return hasOriginal
+}
+
+func Revert(ctx context.Context, root string, progress func(int, int)) (resultErr error) {
+	ctx, finish := applog.Begin(ctx, "backup.restore", "root", root)
+	defer func() { finish(resultErr) }()
+	backup, e := fsutil.Join(root, "backups")
+	if e != nil {
+		return e
+	}
+	m, e := restoreEntries(ctx, root)
 	if e != nil {
 		return e
 	}

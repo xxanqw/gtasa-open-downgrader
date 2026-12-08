@@ -13,7 +13,8 @@ import (
 	"github.com/xxanqw/gtasa-open-downgrader/internal/steam"
 )
 
-const LaunchOptions = `WINEDLLOVERRIDES="vorbisFile=n,b" %command%`
+const asiLoaderOverride = "vorbisFile=n,b"
+const LaunchOptions = `WINEDLLOVERRIDES="` + asiLoaderOverride + `" %command%`
 
 func Detect() string {
 	for _, p := range Candidates() {

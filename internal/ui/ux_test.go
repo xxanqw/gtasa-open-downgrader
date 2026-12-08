@@ -325,7 +325,7 @@ func TestMixedModToolbarKeepsSelectionSummary(t *testing.T) {
 }
 
 func TestErrorRecoveryOffersNextSteps(t *testing.T) {
-	if strings.Contains(errorRecovery("unsupported MTA release"), "NewSteam") {
+	if strings.Contains(errorRecovery("unsupported MTA release", false), "NewSteam") {
 		t.Fatal("unrelated unsupported client must not get game-edition advice")
 	}
 	for detail, step := range map[string]string{
@@ -333,7 +333,7 @@ func TestErrorRecoveryOffersNextSteps(t *testing.T) {
 		"archive checksum mismatch": "official", "HTTP timeout": "connection",
 		"GTA is running": "Close GTA", "no space left on device": "free space", "unexpected failure": "Recovery",
 	} {
-		if !strings.Contains(errorRecovery(detail), step) {
+		if !strings.Contains(errorRecovery(detail, false), step) {
 			t.Errorf("no applicable next step for %q", detail)
 		}
 	}

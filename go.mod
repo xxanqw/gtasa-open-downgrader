@@ -3,6 +3,7 @@ module github.com/xxanqw/gtasa-open-downgrader
 go 1.25.0
 
 require (
+	al.essio.dev/pkg/shellescape v1.5.1
 	fyne.io/fyne/v2 v2.8.1
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/go-text/typesetting v0.3.4
@@ -11,10 +12,10 @@ require (
 	golang.org/x/image v0.44.0
 	golang.org/x/mod v0.40.0
 	golang.org/x/sys v0.47.0
+	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (
-	al.essio.dev/pkg/shellescape v1.5.1 // indirect
 	fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/FyshOS/fancyfs v0.0.1 // indirect
@@ -70,6 +71,5 @@ require (
 	golang.org/x/net v0.48.0 // indirect
 	golang.org/x/term v0.38.0 // indirect
 	golang.org/x/text v0.40.0 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
 	software.sslmate.com/src/go-pkcs12 v0.5.0 // indirect
 )

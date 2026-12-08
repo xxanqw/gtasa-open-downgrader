@@ -16,7 +16,14 @@ import (
 
 func PatchDirectory(ctx context.Context, cache string) (string, error) {
 	exe, _ := os.Executable()
-	for _, p := range []string{"Patches", filepath.Join(filepath.Dir(exe), "Patches"), filepath.Join(cache, "Patches")} {
+	dst := filepath.Join(cache, "Patches")
+	paths := []string{"Patches", filepath.Join(filepath.Dir(exe), "Patches")}
+	if patch.IsHostedInstall(dst) {
+		paths = append([]string{dst}, paths...)
+	} else {
+		paths = append(paths, dst)
+	}
+	for _, p := range paths {
 		if _, e := patch.ValidateReleaseAssets(p); e == nil {
 			return filepath.Abs(p)
 		}
@@ -24,7 +31,6 @@ func PatchDirectory(ctx context.Context, cache string) (string, error) {
 	if !Offline {
 		return "", fmt.Errorf("current patch assets are missing; download Patches_v2.1.zip or import a local archive")
 	}
-	dst := filepath.Join(cache, "Patches")
 	if e := os.MkdirAll(cache, 0755); e != nil {
 		return "", e
 	}
