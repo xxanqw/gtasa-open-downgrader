@@ -100,6 +100,7 @@ type Window struct {
 	hubPages                                        map[string]fyne.CanvasObject
 	hubContent, multiplayerBody                     *fyne.Container
 	multiplayerControls                             map[*appwidget.Button]bool
+	mtaNightlyUnavailable                           bool
 	footer, footerActions                           *fyne.Container
 	footerLogButton                                 *appwidget.Button
 	hubReadiness, hubBackups                        *widget.Label

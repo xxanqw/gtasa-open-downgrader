@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image/color"
 	"os"
@@ -478,15 +479,30 @@ func (w *Window) installMultiplayer(environment multiplayer.Environment, runner 
 	}
 	if mtaRelease != nil {
 		title := "Downloading MTA " + mtaRelease.Version
-		w.run(title, func(ctx context.Context) error {
+		runDownload := w.run
+		if mtaRelease.Experimental {
+			runDownload = w.runHandled
+		}
+		runDownload(title, func(ctx context.Context) error {
 			var err error
 			verifiedMTA, err = mtainstall.Download(ctx, w.client.HTTP, w.cache, mtaRelease.Version, func(done, total int64) {
 				w.report(title, done, total)
 			})
 			return err
 		}, func(err error) {
-			if err == nil {
+			switch {
+			case err == nil:
+				if mtaRelease.Experimental {
+					w.mtaNightlyUnavailable = false
+				}
 				start(verifiedMTA.Path())
+			case errors.Is(err, mtainstall.ErrNightlyUnavailable):
+				w.mtaNightlyUnavailable = true
+				w.operationOutcome = "MTA 1.7 Windows build unavailable."
+				w.setStatus(w.operationOutcome)
+				w.showMTAManagerVersion(environment, runner, mtaRelease.Version)
+			case mtaRelease.Experimental && !errors.Is(err, context.Canceled):
+				w.prompt(promptRequest{kind: promptError, title: title + " failed", text: err.Error()})
 			}
 		})
 		return

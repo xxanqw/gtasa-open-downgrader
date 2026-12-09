@@ -5,6 +5,7 @@ package mtainstall
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,11 +22,14 @@ import (
 )
 
 const (
-	maxInstaller   = 200 << 20
-	maxNightlyPage = 2 << 20
-	nightlyOrigin  = "https://nightly.multitheftauto.com/"
-	nightlyIndex   = nightlyOrigin + "?branch=master"
+	maxInstaller     = 200 << 20
+	maxNightlyPage   = 2 << 20
+	NightlyBuildsURL = "https://nightly.multitheftauto.com/"
+	nightlyIndex     = NightlyBuildsURL + "?branch=master"
 )
+
+// ErrNightlyUnavailable means the official site has no downloadable Windows client.
+var ErrNightlyUnavailable = errors.New("no Windows 10+ MTA 1.7 development client is available")
 
 var nightlyClientLink = regexp.MustCompile(`\bhref="(mtasa-1\.7-untested-([0-9]+)-[0-9]{8}\.exe)"`)
 
@@ -55,10 +59,13 @@ func Download(ctx context.Context, client *http.Client, cache, version string, p
 		if err != nil {
 			return VerifiedInstaller{}, fmt.Errorf("find the current MTA %s client on the official nightly site: %w", version, err)
 		}
-		source = nightlyOrigin + name
+		source = NightlyBuildsURL + name
 	}
 	response, err := get(ctx, &transport, source)
 	if err != nil {
+		if release.Experimental && (err == downloadHTTPStatusError(http.StatusNotFound) || err == downloadHTTPStatusError(http.StatusGone)) {
+			return VerifiedInstaller{}, fmt.Errorf("%w: %v", ErrNightlyUnavailable, err)
+		}
 		return VerifiedInstaller{}, err
 	}
 	defer response.Body.Close()
@@ -145,7 +152,7 @@ func latestNightly(ctx context.Context, client *http.Client) (string, error) {
 		}
 	}
 	if latest == "" {
-		return "", fmt.Errorf("no Windows 10+ MTA 1.7 development client is listed")
+		return "", ErrNightlyUnavailable
 	}
 	return latest, nil
 }
@@ -170,9 +177,15 @@ func get(ctx context.Context, client *http.Client, source string) (*http.Respons
 	}
 	if response.StatusCode != http.StatusOK {
 		response.Body.Close()
-		return nil, fmt.Errorf("official MTA download returned HTTP %d", response.StatusCode)
+		return nil, downloadHTTPStatusError(response.StatusCode)
 	}
 	return response, nil
+}
+
+type downloadHTTPStatusError int
+
+func (status downloadHTTPStatusError) Error() string {
+	return fmt.Sprintf("official MTA download returned HTTP %d", int(status))
 }
 
 type downloadProgress struct {

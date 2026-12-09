@@ -12,12 +12,17 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/xxanqw/gtasa-open-downgrader/internal/mtainstall"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/multiplayer"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/platform"
 	appwidget "github.com/xxanqw/gtasa-open-downgrader/internal/uiwidget"
 )
 
 func (w *Window) showMTAManager(environment multiplayer.Environment, runner multiplayer.Runner) {
+	w.showMTAManagerVersion(environment, runner, "")
+}
+
+func (w *Window) showMTAManagerVersion(environment multiplayer.Environment, runner multiplayer.Runner, initialVersion string) {
 	if w.closing || w.busy || w.scanPath != environment.GameDir {
 		return
 	}
@@ -45,6 +50,9 @@ func (w *Window) showMTAManager(environment multiplayer.Environment, runner mult
 		if !active.Installed && len(installed) > 0 {
 			selectedVersion = installed[0].Version
 		}
+		if initialVersion != "" {
+			selectedVersion = initialVersion
+		}
 		selected := 0
 		var modal *appwidget.Modal
 		action := func(f func()) { after = f; modal.Close("") }
@@ -58,6 +66,7 @@ func (w *Window) showMTAManager(environment multiplayer.Environment, runner mult
 			client, present := multiplayer.FindMTAInstallation(installed, version)
 			isActive := active.Installed && active.Version == version
 			name := mtaVersionName(version)
+			unavailable := release != nil && release.Experimental && w.mtaNightlyUnavailable
 			channel := "Existing installation"
 			if release != nil {
 				channel = release.Channel
@@ -72,7 +81,13 @@ func (w *Window) showMTAManager(environment multiplayer.Environment, runner mult
 			available := []appwidget.ModalAction{{Text: "Close"}}
 			cannotRun := runner == nil || !canChange
 			if !present && release != nil {
-				available = append(available, button("Install "+version+"…", "Install "+name, widget.HighImportance, cannotRun, func() {
+				label := "Install " + version + "…"
+				accessible := "Install " + name
+				if unavailable {
+					label = "Retry install…"
+					accessible = "Retry installing " + name
+				}
+				available = append(available, button(label, accessible, widget.HighImportance, cannotRun, func() {
 					w.confirmMTAInstall(environment, runner, *release, false)
 				}))
 			}
@@ -93,7 +108,7 @@ func (w *Window) showMTAManager(environment multiplayer.Environment, runner mult
 			}
 			versions = append(versions, mtaVersionOption{
 				name: name, channel: channel,
-				detail:  mtaVersionDetails(name, client, isActive, activeLabel, release),
+				detail:  mtaVersionDetails(name, client, isActive, activeLabel, release, unavailable),
 				actions: available,
 			})
 		}
@@ -211,7 +226,7 @@ func mtaManagerSummary(active multiplayer.Client, hasInstallations bool, choiceE
 	}
 }
 
-func mtaVersionDetails(name string, client multiplayer.Client, active bool, activeLabel string, release *multiplayer.MTARelease) fyne.CanvasObject {
+func mtaVersionDetails(name string, client multiplayer.Client, active bool, activeLabel string, release *multiplayer.MTARelease, unavailable bool) fyne.CanvasObject {
 	title := widget.NewLabelWithStyle(name, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	title.SizeName = theme.SizeNameSubHeadingText
 	title.Wrapping = fyne.TextWrapWord
@@ -223,6 +238,9 @@ func mtaVersionDetails(name string, client multiplayer.Client, active bool, acti
 	} else if client.Installed {
 		status.SetText("Installed")
 		status.Importance = widget.MediumImportance
+	} else if unavailable {
+		status.SetText("Build unavailable")
+		status.Importance = widget.WarningImportance
 	}
 	header := container.NewBorder(nil, nil, nil, container.NewCenter(status), title)
 	details := container.New(layout.NewCustomPaddedVBoxLayout(0), header)
@@ -230,6 +248,11 @@ func mtaVersionDetails(name string, client multiplayer.Client, active bool, acti
 		channel := widget.NewLabel(release.Channel)
 		channel.Importance = widget.WarningImportance
 		details.Add(channel)
+	}
+	if unavailable {
+		notice := appwidget.ModalNotice("The official nightly site had no downloadable Windows client at the last check.", widget.WarningImportance)
+		link := appwidget.NewLink("View nightly builds", mustURL(mtainstall.NightlyBuildsURL))
+		details.Add(container.NewVBox(notice, link))
 	}
 	if client.Installed {
 		location := widget.NewLabel("Install folder")

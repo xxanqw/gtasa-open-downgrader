@@ -3,6 +3,7 @@ package mtainstall
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -30,6 +31,39 @@ func TestLatestNightlySelectsNewestWindowsClient(t *testing.T) {
 	name, err := latestNightly(context.Background(), client)
 	if err != nil || name != "mtasa-1.7-untested-1200-20261108.exe" {
 		t.Fatalf("latestNightly = %q, %v", name, err)
+	}
+}
+
+func TestDownloadDistinguishesUnavailableNightlyFromOtherFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		index, installer int
+		unavailable      bool
+	}{
+		{name: "No Windows client on index", index: http.StatusOK, unavailable: true},
+		{name: "Windows client removed", index: http.StatusOK, installer: http.StatusNotFound, unavailable: true},
+		{name: "Windows client gone", index: http.StatusOK, installer: http.StatusGone, unavailable: true},
+		{name: "Host error", index: http.StatusOK, installer: http.StatusServiceUnavailable},
+		{name: "Index missing", index: http.StatusNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+				response := testResponse("")
+				if req.URL.String() == nightlyIndex {
+					if tc.installer != 0 {
+						response = testResponse(`<a href="mtasa-1.7-untested-27005-20261108.exe">Windows client</a>`)
+					}
+					response.StatusCode = tc.index
+				} else {
+					response.StatusCode = tc.installer
+				}
+				return response, nil
+			})}
+			installer, err := Download(context.Background(), client, t.TempDir(), "1.7", nil)
+			if err == nil || installer.Path() != "" || errors.Is(err, ErrNightlyUnavailable) != tc.unavailable {
+				t.Fatalf("Download = %q, %v, unavailable = %t", installer.Path(), err, tc.unavailable)
+			}
+		})
 	}
 }
 
