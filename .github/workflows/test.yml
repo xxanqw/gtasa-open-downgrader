@@ -16,3 +16,12 @@ jobs:
       - run: go test -race ./...
       - run: go vet ./...
       - run: bash scripts/test-patch-generator.sh
+
+  publish-aur-git:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'xxanqw/gtasa-open-downgrader'
+    uses: ./.github/workflows/aur.yml
+    with:
+      channel: git
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}

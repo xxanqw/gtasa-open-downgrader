@@ -1,21 +1,12 @@
 name: Publish AUR packages
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'packaging/arch/gtasa-open-downgrader-git/**'
-      - 'packaging/arch/install-package.sh'
-      - 'scripts/publish-aur.sh'
-      - '.github/workflows/aur.yml'
-      - 'LICENSE'
   workflow_call:
     inputs:
       channel:
         required: true
         type: string
       release_tag:
-        required: true
         type: string
     secrets:
       AUR_SSH_PRIVATE_KEY:
@@ -37,13 +28,14 @@ jobs:
     runs-on: ubuntu-22.04
     concurrency:
       group: aur-${{ inputs.channel || 'git' }}
-      cancel-in-progress: false
+      queue: max
     env:
       AUR_CHANNEL: ${{ inputs.channel || 'git' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: main
+          ref: ${{ inputs.channel == 'git' && github.sha || 'main' }}
+          fetch-depth: ${{ inputs.channel == 'git' && '0' || '1' }}
           persist-credentials: false
       - name: Prepare the AUR recipe
         env:

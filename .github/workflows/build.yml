@@ -267,6 +267,43 @@ jobs:
               gh api --method DELETE "repos/$GH_REPO/actions/artifacts/$artifact_id"
             done
 
+  update-readme-downloads:
+    needs: [metadata, publish-downgrader]
+    if: needs.metadata.outputs.kind == 'downgrader' && needs.metadata.outputs.prerelease == 'false'
+    runs-on: ubuntu-22.04
+    concurrency:
+      group: release-readme
+      queue: max
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Refresh stable download links on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch --no-tags origin main
+            git switch --detach FETCH_HEAD
+            gh api "repos/$GH_REPO/releases/latest" | python3 scripts/update-readme-downloads.py
+            if git diff --quiet -- README.md; then
+              exit 0
+            fi
+            git add -- README.md
+            git commit -m 'Update README downloads for the latest stable release'
+            if git push origin HEAD:refs/heads/main; then
+              exit 0
+            fi
+            echo "README push failed on attempt $attempt."
+          done
+          exit 1
+
   publish-aur-bin:
     needs: [metadata, publish-downgrader]
     if: needs.metadata.outputs.kind == 'downgrader' && needs.metadata.outputs.prerelease == 'false' && github.repository == 'xxanqw/gtasa-open-downgrader'

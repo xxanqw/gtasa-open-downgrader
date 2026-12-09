@@ -7,7 +7,7 @@ Development and stable releases use `main`. The `v0.2.3` branch preserves the fi
 1. Update the default version in `internal/updater/updater.go`, `scripts/build.sh`, `scripts/build.ps1`, and `FyneApp.toml`.
 2. Write `docs/releases/vX.Y.Z.md`, complete [the checks](development.md#checks), and merge into `main`.
 3. Push the matching `vX.Y.Z` tag. The tag workflow validates the official patches and builds Windows and Linux online/offline distributions, the AppImage runtime source bundle, the x86-64 Arch package, notices, and checksums.
-4. Wait for every build and publishing job to succeed. A stable `vX.Y.Z` release is non-prerelease and becomes GitHub's Latest release. Tags such as `vX.Y.Z-rc.N` remain prereleases and never become Latest.
+4. Wait for every build and publishing job to succeed. A stable `vX.Y.Z` release becomes GitHub's Latest release. The workflow refreshes the README's Download section and Arch package link after publication. Tags such as `vX.Y.Z-rc.N` remain prereleases and never become Latest.
 5. Verify all release assets and both managed update channels. Refresh the update server's pinned release snapshot after publication.
 
 ### Patch bundle updates
@@ -37,7 +37,7 @@ bash scripts/arch-package.sh "$VERSION"
 
 The local archives are written to `dist/arch/`. After a stable GitHub release is published, the release workflow verifies the Arch source payload and syncs its recipe to `gtasa-open-downgrader-bin`. Users can install it with `yay -S gtasa-open-downgrader-bin`.
 
-The `gtasa-open-downgrader-git` recipe syncs when its packaging files change on `main` and builds both the downgrader and bundled launcher from that branch. After editing the recipe in `packaging/arch/gtasa-open-downgrader-git/`, run `makepkg --printsrcinfo > .SRCINFO` in that directory. Users can check for upstream commits with `yay -Syu --devel`.
+After the Go checks pass for a push to `main`, the workflow updates `gtasa-open-downgrader-git` with the checked commit's revision count and short hash. The recipe builds both the downgrader and bundled launcher from `main`. After editing the recipe in `packaging/arch/gtasa-open-downgrader-git/`, run `makepkg --printsrcinfo > .SRCINFO` in that directory. Users can check for upstream commits with `yay -Syu --devel`.
 
 Set up a dedicated SSH key for an AUR account authorized to publish both packages. Add its public key to the account's SSH keys and save its unencrypted private key as the GitHub Actions repository secret `AUR_SSH_PRIVATE_KEY`. [AUR authentication](https://wiki.archlinux.org/title/AUR_submission_guidelines#Authentication)
 

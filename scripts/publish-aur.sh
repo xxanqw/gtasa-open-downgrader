@@ -52,7 +52,7 @@ prepare_bin() {
   printf '%s  %s\n' "$checksum" "$work/$payload" | sha256sum --check
 }
 
-stable_version() {
+recipe_version() {
   awk '$1 == "pkgver" {version = $3} $1 == "pkgrel" {release = $3}
        END {if (version && release) print version "-" release}' "$1"
 }
@@ -63,6 +63,18 @@ if [[ "$operation" == prepare ]]; then
     prepare_bin
   else
     install -m644 "$root/packaging/arch/$pkgbase/"{PKGBUILD,.SRCINFO} "$recipe/"
+    ln -s "$root" "$work/gtasa-open-downgrader"
+    version=$(
+      srcdir=$work
+      source "$recipe/PKGBUILD"
+      pkgver
+    )
+    if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.r[0-9]+\.g[0-9a-f]{7,}$ ]]; then
+      echo "Invalid development package version: $version" >&2
+      exit 1
+    fi
+    sed -i "s/^pkgver=.*/pkgver=$version/" "$recipe/PKGBUILD"
+    sed -i "s/^\([[:space:]]*pkgver = \).*/\1$version/" "$recipe/.SRCINFO"
   fi
   install -m644 "$root/LICENSE" "$recipe/"
   exit 0
@@ -74,9 +86,9 @@ if ! grep -Fxq "pkgbase = $pkgbase" "$recipe/.SRCINFO"; then
 fi
 checkout="$work/checkout"
 git -c init.defaultBranch=master clone "ssh://aur@aur.archlinux.org/$pkgbase.git" "$checkout"
-if [[ "$channel" == bin && -f "$checkout/.SRCINFO" ]]; then
-  current=$(stable_version "$checkout/.SRCINFO")
-  candidate=$(stable_version "$recipe/.SRCINFO")
+if [[ -f "$checkout/.SRCINFO" ]]; then
+  current=$(recipe_version "$checkout/.SRCINFO")
+  candidate=$(recipe_version "$recipe/.SRCINFO")
   if [[ -n "$current" && $(printf '%s\n' "$current" "$candidate" | sort -V | tail -n 1) != "$candidate" ]]; then
     echo "Keeping newer AUR version $current over $candidate."
     exit 0
