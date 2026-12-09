@@ -2,7 +2,17 @@ name: Go checks
 on:
   push:
     branches: ['**']
+    paths-ignore:
+      - '**/README.md'
+      - 'docs/**'
+      - '.github/FUNDING.yml'
+      - '.gitignore'
   pull_request:
+    paths-ignore:
+      - '**/README.md'
+      - 'docs/**'
+      - '.github/FUNDING.yml'
+      - '.gitignore'
 permissions:
   contents: read
 jobs:
