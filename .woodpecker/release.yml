@@ -1,0 +1,73 @@
+when:
+  - event: manual
+  - event: tag
+    ref: [refs/tags/v*, refs/tags/launcher-*]
+
+labels:
+  platform: linux/amd64
+  backend: docker
+
+depends_on:
+  - windows-checks
+
+concurrency: 1
+
+steps:
+  - name: Go toolchain
+    image: golang:1.25-bookworm
+    commands:
+      - mkdir -p build/ci
+      - cp -a /usr/local/go build/ci/
+
+  - name: Build Linux and Windows packages
+    image: ubuntu:22.04
+    environment:
+      DEBIAN_FRONTEND: noninteractive
+      GOMAXPROCS: '3'
+    commands:
+      - apt-get update -qq
+      - apt-get install -y --no-install-recommends gcc pkg-config libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev liblzma5 gcc-mingw-w64-x86-64 curl ca-certificates git patch xz-utils python3
+      - bash scripts/ci-release.sh build
+
+  - name: Package Arch archives
+    image: archlinux:base-devel
+    when:
+      - event: manual
+      - event: tag
+        ref: refs/tags/v*
+    commands:
+      - bash scripts/ci-release.sh arch
+
+  - name: Verify release files and checksums
+    image: ubuntu:22.04
+    commands:
+      - bash scripts/ci-release.sh checksums
+
+  - name: Publish to GitHub Releases
+    image: debian:trixie-slim
+    when:
+      - event: tag
+        repo: xxanqw/gtasa-open-downgrader
+    environment:
+      GH_TOKEN:
+        from_secret: github_release_token
+    commands:
+      - apt-get update -qq
+      - apt-get install -y --no-install-recommends gh git jq python3 ca-certificates
+      - bash scripts/ci-release.sh publish
+
+  - name: Publish stable AUR package
+    image: archlinux:base-devel
+    when:
+      - event: tag
+        repo: xxanqw/gtasa-open-downgrader
+        ref: refs/tags/v*
+        evaluate: 'not (CI_COMMIT_TAG contains "-")'
+    environment:
+      AUR_SSH_PRIVATE_KEY:
+        from_secret: aur_ssh_private_key
+      GH_TOKEN:
+        from_secret: github_release_token
+    commands:
+      - pacman -Syu --noconfirm --needed git openssh curl github-cli
+      - bash scripts/ci-aur.sh bin

@@ -1,6 +1,7 @@
 when:
   - event: manual
-    branch: ci/woodpecker-pilot
+  - event: tag
+    ref: [refs/tags/v*, refs/tags/launcher-*]
 
 labels:
   platform: windows/amd64
@@ -16,7 +17,16 @@ steps:
     commands:
       - go version
       - if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - go test ./...
-      - if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - go vet ./...
-      - exit $LASTEXITCODE
+      - |
+        $tag = $env:CI_COMMIT_TAG
+        if (!$tag) { $tag = $env:RELEASE_TEST_TAG }
+        if ($tag -like 'launcher-*') {
+          go test ./internal/entrypoint ./internal/launcherapp ./internal/launcherprefs ./internal/launcherversion ./internal/launcherupdate
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go vet ./cmd/steam-launcher ./internal/entrypoint ./internal/launcherapp ./internal/launcherversion ./internal/launcherupdate
+        } else {
+          go test ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go vet ./...
+        }
+        exit $LASTEXITCODE

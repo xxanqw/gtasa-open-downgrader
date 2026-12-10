@@ -18,3 +18,16 @@ steps:
       - go test -race ./...
       - go vet ./...
       - bash scripts/test-patch-generator.sh
+
+  - name: Publish development AUR package
+    image: archlinux:base-devel
+    when:
+      - event: push
+        branch: main
+        repo: xxanqw/gtasa-open-downgrader
+    environment:
+      AUR_SSH_PRIVATE_KEY:
+        from_secret: aur_ssh_private_key
+    commands:
+      - pacman -Syu --noconfirm --needed git openssh
+      - bash scripts/ci-aur.sh git

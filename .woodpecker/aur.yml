@@ -1,0 +1,22 @@
+when:
+  - event: manual
+    branch: main
+    repo: xxanqw/gtasa-open-downgrader
+
+labels:
+  platform: linux/amd64
+  backend: docker
+
+concurrency: 1
+
+steps:
+  - name: Publish selected AUR package
+    image: archlinux:base-devel
+    environment:
+      AUR_SSH_PRIVATE_KEY:
+        from_secret: aur_ssh_private_key
+      GH_TOKEN:
+        from_secret: github_release_token
+    commands:
+      - pacman -Syu --noconfirm --needed git openssh curl github-cli
+      - bash scripts/ci-aur.sh "$AUR_CHANNEL"
