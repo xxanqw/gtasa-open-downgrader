@@ -111,6 +111,7 @@ func TestReleasePackagingIncludesNotices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	script := strings.ReplaceAll(string(data), "\r\n", "\n")
 	for _, required := range []string{
 		"assets=(gta-sa.exe THIRD-PARTY-NOTICES.zip)",
 		"\n        THIRD-PARTY-NOTICES.zip\n",
@@ -118,7 +119,7 @@ func TestReleasePackagingIncludesNotices(t *testing.T) {
 		`sha256sum "${assets[@]}" > SHA256SUMS`,
 		`printf '%s\n' "${assets[@]}" SHA256SUMS`,
 	} {
-		if !strings.Contains(string(data), required) {
+		if !strings.Contains(script, required) {
 			t.Fatalf("release packaging is missing %q", required)
 		}
 	}
