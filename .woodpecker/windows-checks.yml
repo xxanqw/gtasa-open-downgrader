@@ -1,0 +1,22 @@
+when:
+  - event: manual
+    branch: ci/woodpecker-pilot
+
+labels:
+  platform: windows/amd64
+  backend: local
+  runner: native-windows
+
+steps:
+  - name: Native Windows checks
+    image: powershell
+    environment:
+      CGO_ENABLED: '1'
+      CC: gcc
+    commands:
+      - go version
+      - if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - go test ./...
+      - if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - go vet ./...
+      - exit $LASTEXITCODE
