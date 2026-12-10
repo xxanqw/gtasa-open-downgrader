@@ -2,6 +2,7 @@
 
 Downgrade GTA San Andreas, install community fixes, and manage multiplayer clients on Windows and Linux.
 
+[![Woodpecker CI pipeline status](https://ci.xxanqw.me/api/badges/1/status.svg?branch=main)](https://ci.xxanqw.me/repos/1/pipelines)
 [![Latest stable release](https://img.shields.io/github/v/release/xxanqw/gtasa-open-downgrader?filter=v%2A&sort=semver&label=Latest%20release)](https://github.com/xxanqw/gtasa-open-downgrader/releases/latest)
 [![AUR stable package version](https://img.shields.io/aur/version/gtasa-open-downgrader-bin?label=AUR%20stable&logo=archlinux)](https://aur.archlinux.org/packages/gtasa-open-downgrader-bin)
 [![AUR development package version](https://img.shields.io/aur/version/gtasa-open-downgrader-git?label=AUR%20git&logo=archlinux)](https://aur.archlinux.org/packages/gtasa-open-downgrader-git)
