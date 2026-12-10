@@ -107,11 +107,28 @@ func TestReleasePackagingIncludesNotices(t *testing.T) {
 			t.Fatalf("%s skips notice coverage/packaging", name)
 		}
 	}
-	data, err := os.ReadFile("../../.github/workflows/build.yml")
+	data, err := os.ReadFile("../../scripts/ci-release.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(string(data), "dist/THIRD-PARTY-NOTICES.zip") < 5 || !strings.Contains(string(data), "gta-sa.exe THIRD-PARTY-NOTICES.zip > SHA256SUMS") {
-		t.Fatal("release workflow omits notice artifact or checksum")
+	for _, required := range []string{
+		"assets=(gta-sa.exe THIRD-PARTY-NOTICES.zip)",
+		"\n        THIRD-PARTY-NOTICES.zip\n",
+		"dist/gta-sa.exe dist/THIRD-PARTY-NOTICES.zip LICENSE",
+		`sha256sum "${assets[@]}" > SHA256SUMS`,
+		`printf '%s\n' "${assets[@]}" SHA256SUMS`,
+	} {
+		if !strings.Contains(string(data), required) {
+			t.Fatalf("release packaging is missing %q", required)
+		}
+	}
+	data, err = os.ReadFile("../../.woodpecker/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, command := range []string{"bash scripts/ci-release.sh checksums", "bash scripts/ci-release.sh publish"} {
+		if !strings.Contains(string(data), command) {
+			t.Fatalf("release workflow omits %q", command)
+		}
 	}
 }
