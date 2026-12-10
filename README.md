@@ -23,14 +23,14 @@ Starting with v0.3.3, the downgrader supports these editions on Windows and Linu
 
 ## Download
 
-**Stable release v0.3.2** · [Release notes](docs/releases/v0.3.2.md)
+**Stable release v0.3.3** · [Release notes](docs/releases/v0.3.3.md)
 
 <div align="center">
 
 | Platform | Online | Offline |
 | --- | --- | --- |
-| Windows x64 | [Online EXE](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-windows.exe) | [Offline EXE](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-windows-offline.exe) |
-| Linux x64 | [Online AppImage](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-linux.AppImage) | [Offline AppImage](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-linux-offline.AppImage) |
+| Windows x64 | [Online EXE](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.3/gtasa-open-downgrader-windows.exe) | [Offline EXE](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.3/gtasa-open-downgrader-windows-offline.exe) |
+| Linux x64 | [Online AppImage](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.3/gtasa-open-downgrader-linux.AppImage) | [Offline AppImage](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.3/gtasa-open-downgrader-linux-offline.AppImage) |
 
 </div>
 
@@ -74,7 +74,7 @@ appman -i gtasa-open-downgrader
 
 #### pacman
 
-Download the package, then replace `<package-file>` with its path. [Arch package](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.2/gtasa-open-downgrader-bin-0.3.2-1-x86_64.pkg.tar.gz)
+Download the package, then replace `<package-file>` with its path. [Arch package](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/v0.3.3/gtasa-open-downgrader-bin-0.3.3-1-x86_64.pkg.tar.gz)
 
 ```bash
 sudo pacman -U <package-file>
