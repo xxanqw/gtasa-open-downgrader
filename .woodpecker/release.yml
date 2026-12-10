@@ -16,8 +16,8 @@ steps:
   - name: Go toolchain
     image: golang:1.25-bookworm
     commands:
-      - mkdir -p build/ci
-      - cp -a /usr/local/go build/ci/
+      - mkdir -p build/.ci
+      - cp -a /usr/local/go build/.ci/
 
   - name: Build Linux and Windows packages
     image: ubuntu:22.04

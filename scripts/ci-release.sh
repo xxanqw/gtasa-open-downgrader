@@ -55,7 +55,7 @@ release_assets() {
 }
 
 build() {
-    export PATH="$PWD/build/ci/go/bin:$PATH"
+    export PATH="$PWD/build/.ci/go/bin:$PATH"
     if [[ "$tag" == launcher-* ]]; then
         bash scripts/build-launcher.sh
         return
@@ -76,7 +76,7 @@ build() {
     python3 -m zipfile -c dist/gtasa-open-downgrader-windows-scoop.zip \
         dist/gtasa-open-downgrader-windows.exe dist/gta-sa.exe dist/THIRD-PARTY-NOTICES.zip LICENSE
 
-    local appimagetool="$PWD/build/ci/appimagetool"
+    local appimagetool="$PWD/build/.ci/appimagetool"
     curl --fail --location --retry 3 -o "$appimagetool" \
         https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
     printf 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  %s\n' "$appimagetool" | sha256sum --check
@@ -95,9 +95,10 @@ publish() {
         return 1
     fi
 
-    local work notes="docs/releases/$tag.md"
+    local work cleanup notes="docs/releases/$tag.md"
     work=$(mktemp -d)
-    trap "rm -rf -- '$work'" EXIT
+    printf -v cleanup 'rm -rf -- %q' "$work"
+    trap "$cleanup" EXIT
     (
         cd dist
         release_assets
@@ -119,8 +120,26 @@ publish() {
         gh release view "$tag" --json isDraft,assets > "$work/release.json"
     fi
     if jq -e '.isDraft' "$work/release.json" >/dev/null; then
-        mapfile -t output < "$work/expected"
-        (cd dist && gh release upload "$tag" --clobber "${output[@]}")
+        local name url digest checksum
+        jq -r '.assets[] | [.name, .apiUrl] | @tsv' "$work/release.json" > "$work/present"
+        while IFS=$'\t' read -r name url; do
+            if ! grep -Fxq -- "$name" "$work/expected"; then
+                printf 'Unexpected asset %s in the draft for %s.\n' "$name" "$tag" >&2
+                return 1
+            fi
+            checksum=$(sha256sum -- "dist/$name")
+            digest=$(gh api "${url#https://api.github.com/}" --jq .digest)
+            if [[ "$digest" != "sha256:${checksum%% *}" ]]; then
+                printf 'Existing draft asset %s differs from this build.\n' "$name" >&2
+                return 1
+            fi
+        done < "$work/present"
+        cut -f1 "$work/present" | LC_ALL=C sort > "$work/actual"
+        local -a output
+        mapfile -t output < <(comm -23 "$work/expected" "$work/actual")
+        if ((${#output[@]})); then
+            (cd dist && gh release upload "$tag" "${output[@]}")
+        fi
         gh release view "$tag" --json assets > "$work/assets.json"
         jq -r '.assets[].name' "$work/assets.json" | LC_ALL=C sort > "$work/actual"
         diff -u "$work/expected" "$work/actual"

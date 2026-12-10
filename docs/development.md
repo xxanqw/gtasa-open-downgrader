@@ -35,7 +35,7 @@ go run ./cmd/downgrader
 .\scripts\build.ps1 online
 ```
 
-Build outputs go to `dist/`. Windows builds also produce the Steam launcher, `gta-sa.exe`. For Linux-to-Windows cross-builds and AppImage packaging, see the [release workflow](../.github/workflows/build.yml) and [launcher build script](../scripts/build-launcher.sh).
+Build outputs go to `dist/`. Windows builds also produce the Steam launcher, `gta-sa.exe`. For Linux-to-Windows cross-builds and AppImage packaging, see the [Woodpecker release workflow](../.woodpecker/release.yml) and [launcher build script](../scripts/build-launcher.sh).
 
 ### Offline builds
 
@@ -72,7 +72,7 @@ go vet -tags ci ./...
 
 The `ci` tag uses Fyne's headless driver; do not use it for desktop release builds.
 
-Actions caches only Go module downloads. Compiled objects, including embedded offline patch data, stay on the temporary runner. Only default-branch runs save the shared module cache; release tags and pull requests restore it without creating per-release copies.
+Woodpecker runs Linux checks for pushes and pull requests. The Windows agent runs native tests for release tags and when requested manually. Linux release builds use Ubuntu 22.04 and MinGW for Windows executables.
 
 See [Publishing releases](releasing.md) for versioning and release checks.
 
