@@ -14,15 +14,13 @@ import (
 
 func HideConsole(cmd *exec.Cmd) {}
 func Candidates() []string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil
-	}
 	var paths []string
-	for _, root := range steam.FindSteamRoots(home) {
-		paths = append(paths, SteamGameDirs(root)...)
+	if home, err := os.UserHomeDir(); err == nil {
+		for _, root := range steam.FindSteamRoots(home) {
+			paths = append(paths, SteamGameDirs(root)...)
+		}
 	}
-	return paths
+	return append(paths, RGLGameDirs()...)
 }
 func UserData(game string) string {
 	p := filepath.Join(filepath.Dir(filepath.Dir(game)), "compatdata", "12120", "pfx", "drive_c", "users", "steamuser", "Documents", "GTA San Andreas User Files")

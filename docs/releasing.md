@@ -12,11 +12,11 @@ Development and stable releases use `main`. The `v0.2.3` branch preserves the fi
 
 ### Patch bundle updates
 
-Generate a single `Patches_v2.1.zip` with Steam Global, Steam German, and Rockstar Games Launcher Global. Give each new bundle a distinct `release_id` in `Patches/manifest.json` while its schema remains compatible with version `2.1`.
+Generate a single `Patches_v2.1.zip` that includes all previously published editions. Give each new bundle a distinct `release_id` in `Patches/manifest.json` while its schema remains compatible with version `2.1`.
 
-Deploy the Files service with release metadata support before replacing the archive at the existing patch share link. When replacing it, select **Read release ID from ZIP manifest**. An optional release ID override sets the public update label. The dashboard's **File Info** can edit that label after upload.
+Replace the archive at the combined share `/s/uDddg836rL`. Select **Read release ID from ZIP manifest** and set the public release ID override to `od_new`. v0.3.2 downloads the original Steam-only archive from `/s/ARC9NX3rm5` and verifies its fixed SHA-256.
 
-Verify that `/s/ARC9NX3rm5/release` returns the published label, manifest version and release ID, archive SHA-256, size, and download URL. The downgrader checks that endpoint at startup for installed patches and verifies the new archive before switching to it.
+Verify that `/s/uDddg836rL/release` returns `release_id: od_new`, the distinct `manifest_release_id`, version `2.1`, archive SHA-256, size, and download URL. The downgrader checks that endpoint at startup and verifies the new archive before switching to it.
 
 ### AppImage runtime
 

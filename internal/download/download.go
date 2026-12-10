@@ -17,7 +17,9 @@ import (
 	"github.com/xxanqw/gtasa-open-downgrader/internal/fsutil"
 )
 
-const PatchURL = "https://files.xxanqw.me/s/ARC9NX3rm5"
+const PatchURL = "https://files.xxanqw.me/s/uDddg836rL"
+const PatchChannel = "od_new"
+const LegacyPatchURL = "https://files.xxanqw.me/s/ARC9NX3rm5"
 const ICloudAPI = "https://ckdatabasews.icloud.com/database/1/com.apple.cloudkit/production/public/records/resolve"
 
 type Progress func(done, total int64)
@@ -41,6 +43,17 @@ func New() *Client {
 	return &Client{HTTP: httpClient, ICloudAPI: ICloudAPI}
 }
 func (c *Client) Request(ctx context.Context, method, raw string, body io.Reader, contentType string) (response *http.Response, resultErr error) {
+	return c.request(ctx, method, raw, body, contentType, nil)
+}
+
+type httpStatusError struct {
+	host string
+	code int
+}
+
+func (e httpStatusError) Error() string { return fmt.Sprintf("%s: HTTP %d", e.host, e.code) }
+
+func (c *Client) request(ctx context.Context, method, raw string, body io.Reader, contentType string, headers http.Header) (response *http.Response, resultErr error) {
 	ctx, finish := applog.Begin(ctx, "http.request", "method", method, "url", applog.URL(raw))
 	defer func() { finish(resultErr) }()
 	u, e := url.Parse(raw)
@@ -56,6 +69,9 @@ func (c *Client) Request(ctx context.Context, method, raw string, body io.Reader
 	}
 	req.Header.Set("User-Agent", "gtasa-open-downgrader")
 	req.Header.Set("Accept", "application/vnd.github+json")
+	for key, values := range headers {
+		req.Header[key] = values
+	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
@@ -70,7 +86,7 @@ func (c *Client) Request(ctx context.Context, method, raw string, body io.Reader
 	applog.Event(ctx, "DEBUG", "http.response", "status", resp.StatusCode, "url", applog.URL(finalURL), "bytes", resp.ContentLength, "protocol", resp.Proto, "request_id", resp.Header.Get("X-Request-ID"), "github_request_id", resp.Header.Get("X-GitHub-Request-Id"), "cf_ray", resp.Header.Get("CF-Ray"), "retry_after", resp.Header.Get("Retry-After"), "rate_remaining", resp.Header.Get("X-RateLimit-Remaining"))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		resp.Body.Close()
-		return nil, fmt.Errorf("%s: HTTP %d", u.Host, resp.StatusCode)
+		return nil, httpStatusError{host: u.Host, code: resp.StatusCode}
 	}
 	return resp, nil
 }

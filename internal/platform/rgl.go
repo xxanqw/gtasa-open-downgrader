@@ -7,7 +7,21 @@ import (
 	"path/filepath"
 
 	"github.com/xxanqw/gtasa-open-downgrader/internal/entrypoint"
+	"github.com/xxanqw/gtasa-open-downgrader/internal/game"
 )
+
+var rglInstallRegistry = [...]struct{ key, value string }{
+	{`Software\Rockstar Games\GTA: San Andreas`, "InstallFolder"},
+	{`Software\Microsoft\Windows\CurrentVersion\Uninstall\Grand Theft Auto: San Andreas`, "InstallLocation"},
+}
+
+func isRGLInstallDir(dir string) bool {
+	if !filepath.IsAbs(dir) || !game.HasEXE(dir) {
+		return false
+	}
+	marker, err := os.Stat(filepath.Join(dir, "title.rgl"))
+	return err == nil && marker.Mode().IsRegular()
+}
 
 // StartRGLGame starts the downgraded copy, through the optional mode chooser if installed.
 func StartRGLGame(ctx context.Context, root, source, selectedPrefix string) error {

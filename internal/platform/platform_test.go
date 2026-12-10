@@ -17,6 +17,9 @@ func TestLAAValidatesPEAndIsIdempotent(t *testing.T) {
 	if e := ApplyLAA(context.Background(), p); e == nil {
 		t.Fatal("bad PE accepted")
 	}
+	if e := RevertLAA(context.Background(), p); e == nil {
+		t.Fatal("revert accepted bad PE")
+	}
 	b := make([]byte, 128)
 	copy(b, "MZ")
 	binary.LittleEndian.PutUint32(b[60:64], 64)
@@ -37,6 +40,24 @@ func TestLAAValidatesPEAndIsIdempotent(t *testing.T) {
 	again, _ := os.ReadFile(p)
 	if !reflect.DeepEqual(got, again) {
 		t.Fatal("not idempotent")
+	}
+	// Preserve executable changes made after the flag was applied.
+	again[127] = 42
+	if err := os.WriteFile(p, again, 0755); err != nil {
+		t.Fatal(err)
+	}
+	b[127] = 42
+	for range 2 {
+		if err := RevertLAA(context.Background(), p); err != nil {
+			t.Fatal(err)
+		}
+		reverted, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(reverted, b) {
+			t.Fatal("revert changed executable bytes other than the LAA flag")
+		}
 	}
 }
 func TestSteamGameDiscoveryFollowsAppManifest(t *testing.T) {

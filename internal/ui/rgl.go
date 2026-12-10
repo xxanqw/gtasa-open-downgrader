@@ -12,7 +12,6 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/xxanqw/gtasa-open-downgrader/internal/assets"
-	"github.com/xxanqw/gtasa-open-downgrader/internal/game"
 	appwidget "github.com/xxanqw/gtasa-open-downgrader/internal/uiwidget"
 )
 
@@ -98,7 +97,7 @@ func (w *Window) refreshRGLGameControls(show bool) {
 	launcher := show && !w.rglDetailsOpen
 	manage := show && w.rglDetailsOpen
 	complete := w.downgradeComplete()
-	needPatches := w.patchDir == "" || w.rglNeedsCopy && !w.rglBundle && !w.rglPatchSupport
+	needPatches := w.patchDir == "" || w.rglNeedsCopy && !w.rglPatchSupport
 	showCreate := launcher && !complete && !needPatches && len(w.rows) > 0 && (!w.rglNeedsCopy || w.rglPatchSupport)
 
 	setVisible(view.root, launcher)
@@ -117,7 +116,11 @@ func (w *Window) refreshRGLGameControls(show bool) {
 
 	if launcher {
 		if w.rglNeedsCopy {
-			view.edition.SetText(game.RGLGlobalName)
+			edition := w.rglEditionName
+			if edition == "" {
+				edition = "Rockstar Games Launcher"
+			}
+			view.edition.SetText(edition)
 			view.createCopy.SetText("Create moddable copy")
 		} else {
 			view.edition.SetText("Moddable copy")

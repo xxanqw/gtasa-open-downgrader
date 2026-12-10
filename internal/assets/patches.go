@@ -10,18 +10,27 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/xxanqw/gtasa-open-downgrader/internal/download"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/fsutil"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/patch"
 )
 
+func PatchCacheDirectory(cache string) string {
+	return filepath.Join(cache, "Patches-"+download.PatchChannel)
+}
+
 func PatchDirectory(ctx context.Context, cache string) (string, error) {
 	exe, _ := os.Executable()
-	dst := filepath.Join(cache, "Patches")
+	dst := PatchCacheDirectory(cache)
 	paths := []string{"Patches", filepath.Join(filepath.Dir(exe), "Patches")}
 	if patch.IsHostedInstall(dst) {
 		paths = append([]string{dst}, paths...)
 	} else {
 		paths = append(paths, dst)
+	}
+	if !Offline {
+		// Read previous caches when available. v0.3.2 still uses that directory.
+		paths = append(paths, filepath.Join(cache, "Patches"))
 	}
 	for _, p := range paths {
 		if _, e := patch.ValidateReleaseAssets(p); e == nil {

@@ -54,4 +54,14 @@ func TestPatchDirectoryRejectsStaleCache(t *testing.T) {
 	if err != nil || selected != root {
 		t.Fatalf("selected %q, %v; want %q", selected, err, root)
 	}
+	channelCache := assets.PatchCacheDirectory(cache)
+	testutil.Write(t, channelCache, "manifest.json", string(data))
+	testutil.Write(t, channelCache, "gta_sa.exe", "target")
+	selected, err = assets.PatchDirectory(context.Background(), cache)
+	if err != nil || selected != channelCache {
+		t.Fatalf("selected %q, %v; want %q", selected, err, channelCache)
+	}
+	if got := testutil.Read(t, root, "manifest.json"); got != string(data) {
+		t.Fatal("patch discovery changed the v0.3.2 cache")
+	}
 }

@@ -13,10 +13,10 @@ import (
 
 func main() {
 	target := flag.String("target", "internal/assets/Patches", "patch directory")
-	url := flag.String("url", download.PatchURL, "direct ZIP URL")
+	url := flag.String("url", download.PatchURL, "patch share or direct ZIP URL")
 	archive := flag.String("archive", "", "local ZIP archive")
 	verify := flag.Bool("verify", false, "only validate existing assets")
-	release := flag.Bool("release", false, "require complete Steam or RGL Global assets")
+	release := flag.Bool("release", false, "require complete Steam or Rockstar Games Launcher assets")
 	flag.Parse()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()

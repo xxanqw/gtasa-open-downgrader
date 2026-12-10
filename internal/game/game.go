@@ -19,6 +19,11 @@ const LAAHash = "2b5066bd4097ac2944ce6a9cf8fe5677"
 const RGLGlobalEdition = "rgl_global"
 const RGLGlobalName = "Rockstar Games Launcher (Global)"
 
+func IsRGLEdition(id string) bool {
+	suffix, ok := strings.CutPrefix(id, "rgl_")
+	return ok && suffix != ""
+}
+
 var Versions = map[string]string{
 	"170b3a9108687b26da2d8901c6948a18": "v1.0 US (Hoodlum)", LAAHash: "v1.0 US (Hoodlum + LAA Patch)",
 	"4e99d762f44b1d5e7652dfa7e73d6b6f": "v1.0 US (Clean)",
@@ -344,6 +349,48 @@ type Scan struct {
 	Rows          []Row
 }
 
+// ExecutableVersion identifies the installed executable without scanning game data.
+func (m Manifest) ExecutableVersion(ctx context.Context, root string) (string, error) {
+	name := "Unknown"
+	// Prefer an executable listed in the manifest over any stale alias.
+	// Without a manifest match, keep the known-version lookup for both names.
+	executables := []string{entrypoint.SteamExecutable, entrypoint.RealGameExecutable}
+	if entrypoint.MetadataPresent(root) {
+		executables = []string{entrypoint.RealGameExecutable}
+	}
+	knownVersion := false
+	for _, exe := range executables {
+		p, e := fsutil.Join(root, exe)
+		if e != nil {
+			return name, e
+		}
+		h, e := fsutil.Hash(ctx, p)
+		if os.IsNotExist(e) {
+			continue
+		}
+		if e != nil {
+			return name, e
+		}
+		for _, version := range m.SourceVersions {
+			if version.EXEHash == h {
+				return version.Name, nil
+			}
+		}
+		if v, ok := Versions[h]; ok {
+			if !knownVersion {
+				name = v
+				knownVersion = true
+			}
+			if len(m.SourceVersions) == 0 {
+				break
+			}
+		} else if !knownVersion {
+			name = "Custom/Unknown (" + h[:8] + ")"
+		}
+	}
+	return name, nil
+}
+
 func Inspect(ctx context.Context, root string, m Manifest, progress func(int, int)) (result Scan, resultErr error) {
 	ctx, finish := applog.Begin(ctx, "game.scan", "root", root, "manifest_version", m.Version, "release", m.ReleaseID, "files", len(m.Files))
 	defer func() {
@@ -365,43 +412,9 @@ func Inspect(ctx context.Context, root string, m Manifest, progress func(int, in
 		probe.Close()
 		os.Remove(probe.Name())
 	}
-	// Prefer an executable listed in the manifest over any stale alias.
-	// Without a manifest match, keep the known-version lookup for both names.
-	executables := []string{entrypoint.SteamExecutable, entrypoint.RealGameExecutable}
-	if entrypoint.MetadataPresent(root) {
-		executables = []string{entrypoint.RealGameExecutable}
-	}
-	knownVersion := false
-findVersion:
-	for _, exe := range executables {
-		p, e := fsutil.Join(root, exe)
-		if e != nil {
-			return result, e
-		}
-		h, e := fsutil.Hash(ctx, p)
-		if os.IsNotExist(e) {
-			continue
-		}
-		if e != nil {
-			return result, e
-		}
-		for _, version := range m.SourceVersions {
-			if version.EXEHash == h {
-				result.Version = version.Name
-				break findVersion
-			}
-		}
-		if v, ok := Versions[h]; ok {
-			if !knownVersion {
-				result.Version = v
-				knownVersion = true
-			}
-			if len(m.SourceVersions) == 0 {
-				break
-			}
-		} else if !knownVersion {
-			result.Version = "Custom/Unknown (" + h[:8] + ")"
-		}
+	result.Version, e = m.ExecutableVersion(ctx, root)
+	if e != nil {
+		return result, e
 	}
 	edition, e := m.SourceEdition(ctx, root)
 	if e != nil {

@@ -9,7 +9,7 @@ windres=${WINDRES:-x86_64-w64-mingw32-windres}
 compiler=${CC:-x86_64-w64-mingw32-gcc}
 resource=cmd/steam-launcher/resources_windows_amd64.syso
 trap 'rm -f "$resource"' EXIT
-"$windres" -i scripts/windows-launcher.rc -O coff -o "$resource"
+GOOS=$(go env GOHOSTOS) GOARCH=$(go env GOHOSTARCH) CGO_ENABLED=0 go run ./scripts/windows-resource.go "$windres" "$version" gta-sa.exe
 mkdir -p dist build/tmp
 if [[ $(go env GOHOSTOS) == linux ]]; then
   export TMPDIR="$PWD/build/tmp" GOTMPDIR="$PWD/build/tmp"

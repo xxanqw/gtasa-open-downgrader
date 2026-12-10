@@ -21,6 +21,17 @@ func TestInstallerParametersPreserveArgumentBoundaries(t *testing.T) {
 		t.Fatalf("arguments=%#v, %v", parsed, err)
 	}
 }
+
+func TestInstallerParametersKeepNSISDirectoryUnquoted(t *testing.T) {
+	for _, a := range []string{
+		`/D=C:\Users\Quickemu\GTA San Andreas (Modded)`,
+		`_?=C:\Program Files (x86)\MTA San Andreas 1.6`,
+	} {
+		if got := installerParameters([]string{"/S", a}); got != "/S "+a {
+			t.Fatalf("NSIS parameters = %q", got)
+		}
+	}
+}
 func TestElevatedInstallerInfoLayoutAndCancellation(t *testing.T) {
 	var info shellExecuteInfo
 	if runtime.GOARCH == "amd64" && (unsafe.Sizeof(info) != 112 || unsafe.Offsetof(info.Process) != 104) {

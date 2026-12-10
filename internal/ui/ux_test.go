@@ -50,7 +50,7 @@ func verifiedTestGame(t *testing.T, w *Window) string {
 }
 
 func findButton(object fyne.CanvasObject, label string) *appwidget.Button {
-	if b, ok := object.(*appwidget.Button); ok && b.Text == label {
+	if b, ok := object.(*appwidget.Button); ok && (b.Text == label || b.AccessibleLabel == label) {
 		return b
 	}
 	var children []fyne.CanvasObject
@@ -329,7 +329,7 @@ func TestErrorRecoveryOffersNextSteps(t *testing.T) {
 		t.Fatal("unrelated unsupported client must not get game-edition advice")
 	}
 	for detail, step := range map[string]string{
-		"permission denied": "writable", "unsupported source edition": "NewSteam",
+		"permission denied": "writable", "unsupported source edition": "patch assets that support it",
 		"archive checksum mismatch": "official", "HTTP timeout": "connection",
 		"GTA is running": "Close GTA", "no space left on device": "free space", "unexpected failure": "Recovery",
 	} {

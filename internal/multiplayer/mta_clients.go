@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+
+	"github.com/xxanqw/gtasa-open-downgrader/internal/fsutil"
 )
 
 // MTAInstallation identifies a detected family, not a certified core build.
@@ -110,8 +113,11 @@ func SelectedMTAClient(environment Environment) Client {
 func RunMTAInstaller(ctx context.Context, runner Runner, version string, environment Environment, executable string, arguments ...string) error {
 	before, found := FindMTAInstallation(DetectMTAInstallations(environment), version)
 	var previous os.FileInfo
+	var previousUninstaller os.FileInfo
+	var previousUninstallerErr error
 	if found {
 		previous, _ = os.Stat(before.Executable)
+		previousUninstaller, previousUninstallerErr = os.Stat(filepath.Join(before.WorkingDir, "Uninstall.exe"))
 	}
 	runErr := runner.Run(ctx, executable, arguments...)
 	if err := ctx.Err(); err != nil {
@@ -139,14 +145,28 @@ func RunMTAInstaller(ctx context.Context, runner Runner, version string, environ
 		return fmt.Errorf("requested MTA %s client family was not confirmed by executable VERSIONINFO", version)
 	}
 	if runErr != nil && found {
-		// A cancelled repair can leave a valid copy from before this run.
-		installed, err := os.Stat(client.Executable)
-		if err != nil || previous == nil || (os.SameFile(previous, installed) &&
-			previous.Size() == installed.Size() && previous.ModTime().Equal(installed.ModTime())) {
-			return runErr
+		if previous != nil && mtaInstallFileChanged(previous, client.Executable) {
+			return nil
 		}
+		// MTA preserves bundled launcher timestamps on repair. Its final
+		// installer section writes a new family-specific uninstaller instead.
+		if previousUninstallerErr == nil || os.IsNotExist(previousUninstallerErr) {
+			if uninstaller, err := UninstallerPath(client, environment); err == nil &&
+				mtaInstallFileChanged(previousUninstaller, uninstaller) {
+				if family, err := MTAExecutableFamily(uninstaller); err == nil && family == version {
+					return nil
+				}
+			}
+		}
+		return runErr
 	}
 	return nil
+}
+
+func mtaInstallFileChanged(before os.FileInfo, path string) bool {
+	after, err := os.Stat(path)
+	return err == nil && (before == nil || !os.SameFile(before, after) ||
+		before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()))
 }
 
 // UninstallMTA targets the selected row, not whichever other MTA happens to be
@@ -163,7 +183,23 @@ func UninstallMTA(ctx context.Context, version string, environment Environment, 
 	if err != nil {
 		return err
 	}
-	runErr := runner.Run(ctx, uninstaller)
+	var arguments []string
+	if runtime.GOOS == "windows" {
+		// NSIS otherwise starts a detached copy and exits before the user
+		// confirms removal. Run a private copy and wait for it directly.
+		dir, err := os.MkdirTemp("", "gtasa-mta-uninstall-*")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		staged := filepath.Join(dir, "Uninstall.exe")
+		if err := fsutil.CopyFile(ctx, uninstaller, staged); err != nil {
+			return err
+		}
+		uninstaller = staged
+		arguments = []string{"_?=" + client.WorkingDir}
+	}
+	runErr := runner.Run(ctx, uninstaller, arguments...)
 	if err = ctx.Err(); err != nil {
 		return err
 	}

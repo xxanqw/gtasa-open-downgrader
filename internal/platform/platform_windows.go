@@ -48,7 +48,7 @@ func Candidates() []string {
 			paths = append(paths, v)
 		}
 	}
-	return paths
+	return append(paths, RGLGameDirs()...)
 }
 func UserData(string) string {
 	home, _ := os.UserHomeDir()

@@ -125,7 +125,7 @@ func (w *Window) recordOperationOutcome(title string, err error) {
 
 func passiveOperation(title string) bool {
 	switch title {
-	case "Identifying game installation", "Scanning game files", "Preparing patch assets", "Detecting multiplayer clients":
+	case "Identifying game installation", "Scanning game files", "Preparing patch assets", "Detecting multiplayer clients", findGameFoldersOperation:
 		return true
 	}
 	return false
@@ -140,7 +140,7 @@ func errorRecovery(details string, rgl bool) string {
 	case strings.Contains(text, "no space left"), strings.Contains(text, "not enough space"), strings.Contains(text, "disk full"):
 		return "Check free space on both the game and download/cache drives. Keep backups until you have verified the game."
 	case strings.Contains(text, "source edition"), strings.Contains(text, "unsupported game"), strings.Contains(text, "unsupported edition"):
-		return "Check the detected edition on Game. Use patch assets for NewSteam R2 Global, NewSteam R2 German, or Rockstar Games Launcher Global."
+		return "Check the detected edition on Game and install patch assets that support it."
 	case strings.Contains(text, "gta is running"), strings.Contains(text, "game is running"), strings.Contains(text, "close gta"):
 		return "Close GTA and any installer or launcher that is still active, then try the action again. Do not interrupt file restoration."
 	case strings.Contains(text, "http"), strings.Contains(text, "network"), strings.Contains(text, "timeout"), strings.Contains(text, "connection"):

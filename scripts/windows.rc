@@ -1,2 +1,6 @@
 1 ICON "internal/assets/icon.ico"
 1 24 "scripts/windows.manifest"
+
+#define GTASA_FILE_DESCRIPTION "GTA SA Open Downgrader"
+#define GTASA_INTERNAL_NAME "gtasa-open-downgrader"
+#include "windows-version.rc"

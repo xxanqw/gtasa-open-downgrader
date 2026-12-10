@@ -5,6 +5,7 @@ python3 scripts/generate-notices.py --check --package dist/THIRD-PARTY-NOTICES.z
 variant=${1:-online}
 case "$variant" in online|offline) ;; *) echo 'Usage: scripts/build.sh [online|offline]' >&2; exit 2;; esac
 system=$(go env GOOS)
+version=${VERSION:-v0.3.3}
 launcher_version=${LAUNCHER_VERSION:-$(tr -d '\r\n' < internal/launcherversion/VERSION)}
 if [[ ! "$launcher_version" =~ ^[1-9][0-9]{0,19}$ ]]; then echo 'Invalid launcher version; use a positive release number.' >&2; exit 2; fi
 if [[ $(go env GOARCH) != amd64 ]]; then echo 'Bundled xdelta3 requires amd64.' >&2; exit 1; fi
@@ -16,13 +17,16 @@ if [[ "$variant" == offline ]]; then
   tags+=,offline
   name+=-offline
 fi
-flags="-s -w -X github.com/xxanqw/gtasa-open-downgrader/internal/updater.Version=${VERSION:-v0.3.2}"
+flags="-s -w -X github.com/xxanqw/gtasa-open-downgrader/internal/updater.Version=$version"
 if [[ "$system" == windows ]]; then
-	name+=.exe
-	flags+=' -H=windowsgui'
-	"${WINDRES:-x86_64-w64-mingw32-windres}" -i scripts/windows.rc -O coff -o cmd/downgrader/resources_windows_amd64.syso
-	"${WINDRES:-x86_64-w64-mingw32-windres}" -i scripts/windows-launcher.rc -O coff -o cmd/steam-launcher/resources_windows_amd64.syso
-	trap 'rm -f cmd/downgrader/resources_windows_amd64.syso cmd/steam-launcher/resources_windows_amd64.syso' EXIT
+  name+=.exe
+  flags+=' -H=windowsgui'
+  windres=${WINDRES:-x86_64-w64-mingw32-windres}
+  host_system=$(go env GOHOSTOS)
+  host_arch=$(go env GOHOSTARCH)
+  trap 'rm -f cmd/downgrader/resources_windows_amd64.syso cmd/steam-launcher/resources_windows_amd64.syso' EXIT
+  GOOS=$host_system GOARCH=$host_arch CGO_ENABLED=0 go run ./scripts/windows-resource.go "$windres" "$version" "$name"
+  GOOS=$host_system GOARCH=$host_arch CGO_ENABLED=0 go run ./scripts/windows-resource.go "$windres" "$launcher_version" gta-sa.exe
 fi
 mkdir -p dist build/tmp
 # Offline CGO linking may need several GiB; avoid a small RAM-backed /tmp.

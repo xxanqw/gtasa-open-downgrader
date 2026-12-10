@@ -42,12 +42,27 @@ func installerParameters(arguments []string) string {
 	for i, argument := range arguments {
 		escaped[i] = windows.EscapeArg(argument)
 	}
+	if nsisDirectoryArgument(arguments) {
+		// NSIS consumes everything after a final /D= or _?= as the directory.
+		escaped[len(escaped)-1] = arguments[len(arguments)-1]
+	}
 	return strings.Join(escaped, " ")
+}
+
+func nsisDirectoryArgument(arguments []string) bool {
+	if len(arguments) == 0 {
+		return false
+	}
+	last := arguments[len(arguments)-1]
+	return strings.HasPrefix(last, "/D=") || strings.HasPrefix(last, "_?=")
 }
 
 func runInstaller(ctx context.Context, directory, executable string, arguments ...string) error {
 	command := exec.CommandContext(ctx, executable, arguments...)
 	command.Dir = directory
+	if nsisDirectoryArgument(arguments) {
+		command.SysProcAttr = &windows.SysProcAttr{CmdLine: windows.EscapeArg(executable) + " " + installerParameters(arguments)}
+	}
 	err := command.Run()
 	if !errors.Is(err, windows.ERROR_ELEVATION_REQUIRED) {
 		return err

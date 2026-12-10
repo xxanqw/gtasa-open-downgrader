@@ -33,8 +33,17 @@ func SteamGameDirs(root string) []string {
 	return games
 }
 
-// ApplyLAA validates the DOS and PE signatures before modifying characteristics.
-func ApplyLAA(ctx context.Context, p string) error {
+// ApplyLAA enables Large Address Aware on a PE executable.
+func ApplyLAA(ctx context.Context, path string) error {
+	return setLAA(ctx, path, true)
+}
+
+// RevertLAA clears Large Address Aware while preserving other executable bytes.
+func RevertLAA(ctx context.Context, path string) error {
+	return setLAA(ctx, path, false)
+}
+
+func setLAA(ctx context.Context, p string, enabled bool) error {
 	b, e := os.ReadFile(p)
 	if e != nil {
 		return e
@@ -46,11 +55,17 @@ func ApplyLAA(ctx context.Context, p string) error {
 	if offset+24 > uint64(len(b)) || string(b[offset:offset+4]) != "PE\x00\x00" {
 		return fmt.Errorf("invalid PE header")
 	}
-	flags := binary.LittleEndian.Uint16(b[offset+22 : offset+24])
-	if flags&0x20 != 0 {
+	const largeAddressAware uint16 = 0x20
+	characteristics := b[offset+22 : offset+24]
+	flags := binary.LittleEndian.Uint16(characteristics)
+	updated := flags &^ largeAddressAware
+	if enabled {
+		updated |= largeAddressAware
+	}
+	if updated == flags {
 		return nil
 	}
-	binary.LittleEndian.PutUint16(b[offset+22:offset+24], flags|0x20)
+	binary.LittleEndian.PutUint16(characteristics, updated)
 	st, e := os.Stat(p)
 	if e != nil {
 		return e

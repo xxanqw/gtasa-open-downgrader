@@ -10,16 +10,16 @@ if ($Variant -eq 'offline') {
     $Tags += ',offline'
     $Name += '-offline'
 }
-$Version = if ($env:VERSION) { $env:VERSION } else { 'v0.3.2' }
+$Version = if ($env:VERSION) { $env:VERSION } else { 'v0.3.3' }
 $LauncherVersion = if ($env:LAUNCHER_VERSION) { $env:LAUNCHER_VERSION } else { (Get-Content internal/launcherversion/VERSION -Raw).Trim() }
 if ($LauncherVersion -notmatch '^[1-9][0-9]{0,19}$') { throw 'Invalid launcher version; use a positive release number.' }
 $Resource = 'cmd/downgrader/resources_windows_amd64.syso'
 $LauncherResource = 'cmd/steam-launcher/resources_windows_amd64.syso'
 $Windres = if ($env:WINDRES) { $env:WINDRES } else { 'windres' }
 try {
-    & $Windres -i scripts/windows.rc -O coff -o $Resource
+    go run ./scripts/windows-resource.go $Windres $Version "$Name.exe"
     if ($LASTEXITCODE -ne 0) { throw 'Windows resource generation failed.' }
-    & $Windres -i scripts/windows-launcher.rc -O coff -o $LauncherResource
+    go run ./scripts/windows-resource.go $Windres $LauncherVersion 'gta-sa.exe'
     if ($LASTEXITCODE -ne 0) { throw 'Windows launcher resource generation failed.' }
     New-Item -ItemType Directory -Force dist | Out-Null
     $env:CGO_ENABLED = '1'

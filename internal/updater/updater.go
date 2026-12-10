@@ -20,7 +20,7 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-var Version = "v0.3.2"
+var Version = "v0.3.3"
 
 func Newer(candidate, current string) bool {
 	candidate = "v" + strings.TrimPrefix(candidate, "v")

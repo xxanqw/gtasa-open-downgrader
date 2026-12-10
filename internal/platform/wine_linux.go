@@ -25,6 +25,9 @@ func ResolveWinePrefix(selected, source, gameDir string) (string, error) {
 		if prefix := containingWinePrefix(location); prefix != "" {
 			return prefix, nil
 		}
+		if prefix := rglWinePrefixFor(location); prefix != "" {
+			return prefix, nil
+		}
 	}
 	if prefix := os.Getenv("WINEPREFIX"); prefix != "" {
 		return ValidateWinePrefix(prefix)

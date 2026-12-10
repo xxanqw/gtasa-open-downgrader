@@ -20,17 +20,20 @@ func (code testInstallerExit) ExitCode() int { return int(code) }
 
 func TestMTAInstallerChecksResultsAfterCancellationExit(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
-		before    uint16
-		installed uint16
-		runErr    error
-		wantError bool
+		name        string
+		before      uint16
+		installed   uint16
+		uninstaller uint16
+		runErr      error
+		wantError   bool
 	}{
 		{name: "Windows exit after fresh install", installed: 6, runErr: testInstallerExit(1223)},
 		{name: "Wine exit after fresh install", installed: 6, runErr: testInstallerExit(199)},
 		{name: "cancelled installation", runErr: testInstallerExit(1223), wantError: true},
 		{name: "cancelled repair leaves old client", before: 6, runErr: testInstallerExit(1223), wantError: true},
 		{name: "repair updates launcher", before: 6, installed: 6, runErr: testInstallerExit(1223)},
+		{name: "repair rewrites only the uninstaller", before: 6, uninstaller: 6, runErr: testInstallerExit(1223)},
+		{name: "repair writes another family's uninstaller", before: 6, uninstaller: 7, runErr: testInstallerExit(1223), wantError: true},
 		{name: "wrong version", installed: 7, runErr: testInstallerExit(1223), wantError: true},
 		{name: "elevation prompt cancelled", installed: 6, runErr: syscall.Errno(1223), wantError: true},
 		{name: "unrelated installer error", installed: 6, runErr: testInstallerExit(23), wantError: true},
@@ -42,10 +45,14 @@ func TestMTAInstallerChecksResultsAfterCancellationExit(t *testing.T) {
 			file(t, installer)
 			if tc.before != 0 {
 				writeMTAVersionFixture(t, launcher, tc.before, 1)
+				writeMTAVersionFixture(t, filepath.Join(filepath.Dir(launcher), "Uninstall.exe"), tc.before, 1)
 			}
 			runner := DirectRunner{Executor: CommandExecutorFunc(func(context.Context, string, string, ...string) error {
 				if tc.installed != 0 {
 					writeMTAVersionFixture(t, launcher, tc.installed, 2)
+				}
+				if tc.uninstaller != 0 {
+					writeMTAVersionFixture(t, filepath.Join(filepath.Dir(launcher), "Uninstall.exe"), tc.uninstaller, 2)
 				}
 				return fmt.Errorf("runner: %w", tc.runErr)
 			})}

@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -11,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/xxanqw/gtasa-open-downgrader/internal/assets"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/patch"
 	appwidget "github.com/xxanqw/gtasa-open-downgrader/internal/uiwidget"
 )
@@ -23,9 +23,6 @@ type gameWelcome struct {
 	mode                                                           setupStep
 }
 
-func (w *Window) chooseGameFolder() {
-	w.chooseFolder("Select GTA San Andreas folder", w.path.Text, func(path string) { w.path.SetText(path); w.scan() })
-}
 func (w *Window) enterGameFolder() {
 	w.prompt(promptRequest{kind: promptEntry, title: "Game folder", text: "Enter the directory containing gta_sa.exe or gta-sa.exe.", initial: w.path.Text, accept: "Use folder", done: func(path string, ok bool) {
 		if ok && strings.TrimSpace(path) != "" {
@@ -270,7 +267,7 @@ func (w *Window) importPatchArchive(path string) {
 		return
 	}
 	w.patchSetupError = nil
-	target := filepath.Join(w.cache, "Patches")
+	target := assets.PatchCacheDirectory(w.cache)
 	w.runSetup(setupImportingPatches, "Importing patch assets", func(ctx context.Context) error { return patch.ImportReleaseAssets(ctx, path, target) }, func(err error) {
 		w.patchSetupError = err
 		if err == nil {

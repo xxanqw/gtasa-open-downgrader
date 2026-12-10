@@ -45,6 +45,9 @@ func fetchHostedRelease(ctx context.Context, c *download.Client, shareURL string
 		urlErr != nil || location.Scheme != "https" || location.Host == "" || location.User != nil {
 		return release, fmt.Errorf("invalid hosted patch release metadata")
 	}
+	if shareURL == download.PatchURL && (release.ID != download.PatchChannel || release.ManifestID == ReleaseID) {
+		return release, fmt.Errorf("expected the %s patch channel with Steam and Rockstar editions", download.PatchChannel)
+	}
 	release.SHA256 = hex.EncodeToString(digest)
 	return release, nil
 }
@@ -53,20 +56,22 @@ func (r hostedRelease) recordInstall(root string, m game.Manifest) error {
 	if m.Version != r.Version || m.ReleaseID != r.ManifestID {
 		return fmt.Errorf("patch archive manifest does not match hosted release metadata")
 	}
-	if m.ReleaseID != ReleaseID {
-		editions := make(map[string]bool)
-		for _, version := range m.SourceVersions {
-			editions[version.ID] = true
-		}
-		if !editions["steam_r2_global"] || !editions["steam_r2_german"] || !editions[game.RGLGlobalEdition] {
-			return fmt.Errorf("hosted patch release is missing a source edition")
-		}
+	if m.ReleaseID != ReleaseID && !hasCombinedEditions(m) {
+		return fmt.Errorf("hosted patch release is missing a source edition")
 	}
 	data, err := json.Marshal(r)
 	if err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(root, hostedReceipt), data, 0644)
+}
+
+func hasCombinedEditions(m game.Manifest) bool {
+	editions := make(map[string]bool)
+	for _, version := range m.SourceVersions {
+		editions[version.ID] = true
+	}
+	return editions["steam_r2_global"] && editions["steam_r2_german"] && editions[game.RGLGlobalEdition]
 }
 
 func readHostedReceipt(root string) (hostedRelease, bool) {
@@ -100,7 +105,7 @@ func RefreshAssets(ctx context.Context, c *download.Client, shareURL, current, t
 	if release.ManifestID == m.ReleaseID {
 		installed, managed := readHostedReceipt(current)
 		if (managed && installed.ManifestID == m.ReleaseID && installed.SHA256 == release.SHA256) ||
-			(!managed && release.ID == m.ReleaseID) {
+			(!managed && (m.ReleaseID == ReleaseID || hasCombinedEditions(m))) {
 			return false, nil
 		}
 	}

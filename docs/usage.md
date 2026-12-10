@@ -7,7 +7,7 @@
 Close GTA and back up your saves and customized mod files before starting.
 
 1. Choose your game folder. The app checks the executable to identify the installation; detected Steam installations are checked automatically.
-2. Choose **Install patches** to get the hosted bundle, or use **Tools** to import a ZIP or select a `Patches/` folder. The app checks installed patches for updates at startup. Offline builds include a patch bundle. The game file check starts when the patches are ready. [Patch archive](https://files.xxanqw.me/s/ARC9NX3rm5) · [Generate patches locally](development.md#generate-patch-assets)
+2. Choose **Install patches** to get the hosted bundle, or use **Tools** to import a ZIP or select a `Patches/` folder. The app checks installed patches for updates at startup. Offline builds include a patch bundle. The game file check starts when the patches are ready. [Combined archive for v0.3.3 and newer](https://files.xxanqw.me/s/uDddg836rL) · [Steam-only archive for v0.3.2](https://files.xxanqw.me/s/ARC9NX3rm5) · [Generate patches locally](development.md#generate-patch-assets)
 3. Choose **Review downgrade**, check the target folder, edition, affected files, and backup location, then confirm.
 4. Let the verification scan finish. **Mods** and **Multiplayer** unlock once the target files are verified.
 
@@ -15,7 +15,7 @@ Original files are saved in `backups/` inside the game folder. Use **Recovery** 
 
 ### Rockstar Games Launcher
 
-Select the classic Rockstar Games Launcher installation. Install or import the v2.1 patch bundle that includes **RGL Global**, then choose **Create moddable copy** and review the destination. After patching, the app selects the copy. Use **Open existing copy…** to reopen one. Keep using the source folder in Rockstar Games Launcher.
+Select the classic Rockstar Games Launcher installation. Install or import a v2.1 patch bundle that supports your Rockstar edition, then choose **Create moddable copy** and review the destination. After patching, the app selects the copy. Use **Open existing copy…** to reopen one. Keep using the source folder in Rockstar Games Launcher.
 
 Choose **Play GTA** on Game. On Linux, open **Manage install** to see the Wine prefix, or change it in **Multiplayer → Wine prefix**. The app remembers the selection for the copy and uses it for **Play GTA** and multiplayer client setup.
 

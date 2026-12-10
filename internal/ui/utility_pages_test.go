@@ -49,13 +49,17 @@ func TestUtilityPagesKeepActionsCompact(t *testing.T) {
 		for _, page := range []string{hubTools, hubRecovery} {
 			w.showHub(page)
 			captureUX(t, w, fmt.Sprintf("%s-%d", page, int(size.Width)))
-			for _, label := range []string{"Apply 4GB patch", "Import mod archive", "Restore original files", "Delete backups…", "Delete user data…"} {
+			for _, label := range []string{"Apply 4GB patch", "Revert 4GB patch", "Import mod archive", "Restore original files", "Delete backups…", "Delete user data…"} {
 				button := findButton(w.hubPages[page], label)
 				if button != nil && button.Size().Height > 40 {
 					t.Fatalf("%s action stretched to %v", label, button.Size())
 				}
 			}
 		}
+	}
+	revert := findButton(w.hubPages[hubTools], "Revert 4GB patch")
+	if revert == nil || revert.Disabled() {
+		t.Fatal("4GB patch revert is unavailable for a verified game")
 	}
 	w.showHub(hubRecovery)
 	button := findButton(w.hubPages[hubRecovery], "Delete user data…")

@@ -70,7 +70,7 @@ func (e Engine) ApplyToRGLCopy(ctx context.Context, source, destination, assets 
 	if err != nil {
 		return err
 	}
-	if edition != game.RGLGlobalEdition {
+	if !game.IsRGLEdition(edition) {
 		return fmt.Errorf("the supplied patch assets cannot identify this Rockstar Games Launcher installation")
 	}
 	staging, err := os.MkdirTemp(parent, ".gtasa-rgl-copy-*")

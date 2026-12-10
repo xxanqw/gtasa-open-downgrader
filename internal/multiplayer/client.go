@@ -255,7 +255,19 @@ func ValidateExecutable(client Client) error {
 // the installed client; every other non-zero result remains an error.
 func InstallerResult(id ClientID, environment Environment, runErr error) error {
 	if runErr == nil {
+		if id == ClientSAMP || id == ClientOpenMP {
+			client, _ := Find(Detect(environment), id)
+			if err := ValidateExecutable(client); err != nil {
+				return fmt.Errorf("%s setup closed without installing a detectable client: %w", clientName(id), err)
+			}
+			if err := ValidateInstaller(client.Executable); err != nil {
+				return fmt.Errorf("installed %s client is invalid: %w", clientName(id), err)
+			}
+		}
 		return nil
+	}
+	if id == ClientOpenMP && openMPWebView2Missing() {
+		return fmt.Errorf("open.mp setup failed and Microsoft Edge WebView2 Runtime is missing; install Microsoft's Evergreen Standalone Runtime and retry: %w", runErr)
 	}
 	var exitErr interface{ ExitCode() int }
 	if id != ClientMTA || !errors.As(runErr, &exitErr) || exitErr.ExitCode() != 199 {

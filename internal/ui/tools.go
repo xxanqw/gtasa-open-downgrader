@@ -10,8 +10,6 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/xxanqw/gtasa-open-downgrader/internal/entrypoint"
-	"github.com/xxanqw/gtasa-open-downgrader/internal/fsutil"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/game"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/mods"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/patch"
@@ -23,7 +21,7 @@ import (
 // Only game-changing tools that depend on the downgraded executable and
 // loaders are gated. Patch preparation and app/Steam integration stay usable.
 func toolNeedsDowngrade(name string) bool {
-	return name == "Apply 4GB / Large Address Aware flag" || name == "Import mod archive (ZIP / 7z)"
+	return name == "Apply 4GB / Large Address Aware flag" || name == "Revert 4GB patch" || name == "Import mod archive (ZIP / 7z)"
 }
 
 func (w *Window) gameToolAvailable(name string) bool {
@@ -97,7 +95,7 @@ func (w *Window) buildToolsPage() fyne.CanvasObject {
 		utilityHeading("Tools"),
 		utilitySection("Game & packages",
 			utilityRow("Patch files", "Download the current patches, import a ZIP, or use an existing folder.", buttons["Download / refresh patch assets"], buttons["Import Patches_v2.1.zip"], buttons["Select an existing Patches folder"]),
-			utilityRow("4GB memory support", "Allow the game executable to use more memory. Original files are backed up.", buttons["Apply 4GB / Large Address Aware flag"]),
+			utilityRow("4GB memory support", "Set or clear the flag that lets GTA use more memory.", buttons["Apply 4GB / Large Address Aware flag"], buttons["Revert 4GB patch"]),
 			utilityRow("Mod archive", "Install a matching official ZIP or 7z package from your computer.", buttons["Import mod archive (ZIP / 7z)"])),
 	}
 	var system []fyne.CanvasObject
@@ -190,26 +188,12 @@ func (w *Window) toolActions() []toolAction {
 		}),
 		action("Apply 4GB / Large Address Aware flag", func() {
 			runGame("Applying 4GB flag", func(ctx context.Context) error {
-				names := []string{entrypoint.RealGameExecutable, entrypoint.SteamExecutable}
-				if entrypoint.MetadataPresent(root) {
-					names = names[:1]
-				}
-				for _, name := range names {
-					p, e := fsutil.Join(root, name)
-					if e != nil {
-						return e
-					}
-					if _, e = os.Stat(p); os.IsNotExist(e) {
-						continue
-					}
-					if e = patch.Backup(ctx, root, name); e != nil {
-						return e
-					}
-					if e = platform.ApplyLAA(ctx, p); e != nil {
-						return e
-					}
-				}
-				return nil
+				return patch.SetGameLAA(ctx, root, true)
+			})
+		}),
+		action("Revert 4GB patch", func() {
+			runGame("Reverting 4GB patch", func(ctx context.Context) error {
+				return patch.SetGameLAA(ctx, root, false)
 			})
 		}),
 		action("Restore downgrade backups", func() {

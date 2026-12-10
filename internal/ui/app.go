@@ -84,7 +84,7 @@ type Window struct {
 	warned                                          map[string]bool
 	scanPath                                        string
 	rglGame, rglNeedsCopy, rglPatchSupport          bool
-	rglCopyFrom                                     string
+	rglCopyFrom, rglEditionName                     string
 	rglBundle, rglRestoreAvailable                  bool
 	transferLabel                                   string
 	updateButton                                    *appwidget.Button
@@ -229,7 +229,7 @@ func newWindow(a fyne.App, journal *applog.Journal) *Window {
 		}
 		w.scanPath = ""
 		w.rglGame, w.rglNeedsCopy, w.rglPatchSupport = false, false, false
-		w.rglCopyFrom = ""
+		w.rglCopyFrom, w.rglEditionName = "", ""
 		w.rglBundle, w.rglRestoreAvailable, w.rglDetailsOpen = false, false, false
 		w.gameSetupError = nil
 		w.installedModCount = 0
@@ -583,6 +583,10 @@ func (w *Window) setProgress(value float64) {
 	w.progress.SetValue(value)
 }
 func (w *Window) report(label string, done, total int64) {
+	w.reportTransfer(label, "", done, total)
+}
+
+func (w *Window) reportTransfer(label, detail string, done, total int64) {
 	w.post(func() {
 		if label != w.transferLabel {
 			w.logs.Record("INFO", label)
@@ -591,6 +595,9 @@ func (w *Window) report(label string, done, total int64) {
 		if total > 0 {
 			w.setProgress(float64(done) / float64(total))
 			label += fmt.Sprintf(" · %.0f%%", 100*float64(done)/float64(total))
+		}
+		if detail != "" {
+			label += " · " + detail
 		}
 		w.fullStatus = label
 
@@ -614,10 +621,8 @@ func (w *Window) start() {
 		} else {
 			dir, prepareError = assets.PatchDirectory(ctx, w.cache)
 			if prepareError == nil {
-				target := filepath.Join(w.cache, "Patches")
-				updated, err := patch.RefreshAssets(ctx, w.client, download.PatchURL, dir, target, func(d, t int64) {
-					w.report("Updating patch assets", d, t)
-				})
+				target := assets.PatchCacheDirectory(w.cache)
+				updated, err := patch.RefreshAssets(ctx, w.client, download.PatchURL, dir, target, w.patchDownloadProgress("Downloading patch update"))
 				if err != nil && ctx.Err() == nil {
 					w.logs.Record("WARN", "Patch update check: "+err.Error())
 				}
@@ -666,7 +671,7 @@ func (w *Window) scan() {
 	dir := w.patchDir
 	var result game.Scan
 	var tracker mods.Tracker
-	var rglSource string
+	var rglSource, rglEditionName string
 	var rglOriginal, rglBundle, rglRestore bool
 	w.gameSetupError = nil
 	activity, title := setupScanning, "Scanning game files"
@@ -684,12 +689,6 @@ func (w *Window) scan() {
 			if e != nil {
 				return e
 			}
-			for _, edition := range m.SourceVersions {
-				if edition.ID == game.RGLGlobalEdition {
-					rglBundle = true
-					break
-				}
-			}
 		}
 		result, e = game.Inspect(ctx, root, m, func(i, n int) { w.post(func() { w.setProgress(float64(i) / float64(n)) }) })
 		if e != nil {
@@ -699,9 +698,20 @@ func (w *Window) scan() {
 		if e != nil {
 			return e
 		}
+		for _, edition := range m.SourceVersions {
+			if game.IsRGLEdition(edition.ID) {
+				rglBundle = true
+				if edition.ID == result.SourceEdition {
+					rglEditionName = edition.Name
+				}
+			}
+		}
 		marker, markerErr := os.Stat(filepath.Join(root, "title.rgl"))
-		rglOriginal = rglSource == "" && ((markerErr == nil && marker.Mode().IsRegular()) || result.Version == game.RGLGlobalName)
-		if !rglOriginal && (rglSource != "" || result.SourceEdition == game.RGLGlobalEdition) {
+		if result.Version == game.RGLGlobalName && rglEditionName == "" {
+			rglEditionName = result.Version
+		}
+		rglOriginal = rglSource == "" && ((markerErr == nil && marker.Mode().IsRegular()) || rglEditionName != "" && result.Version == rglEditionName)
+		if !rglOriginal && (rglSource != "" || game.IsRGLEdition(result.SourceEdition)) {
 			rglRestore = patch.HasRestoreBackups(ctx, root)
 		}
 		tracker, e = mods.LoadTracker(root)
@@ -721,8 +731,8 @@ func (w *Window) scan() {
 		}
 		w.logs.Record("INFO", fmt.Sprintf("Game scan: %s · %s · read-only=%t", root, result.Version, result.ReadOnly))
 		w.scanPath = root
-		w.rglCopyFrom = rglSource
-		w.rglPatchSupport = result.SourceEdition == game.RGLGlobalEdition
+		w.rglCopyFrom, w.rglEditionName = rglSource, rglEditionName
+		w.rglPatchSupport = game.IsRGLEdition(result.SourceEdition)
 		w.rglNeedsCopy = rglOriginal
 		w.rglGame = rglOriginal || w.rglPatchSupport || rglSource != ""
 		w.rglBundle, w.rglRestoreAvailable = rglBundle, rglRestore
@@ -988,7 +998,7 @@ func (w *Window) apply() {
 	}
 	if w.rglNeedsCopy {
 		if !w.rglPatchSupport {
-			w.error(fmt.Errorf("import the patch bundle that includes Rockstar Games Launcher Global"))
+			w.error(fmt.Errorf("install or import a patch bundle that supports this Rockstar Games Launcher edition"))
 			return
 		}
 		home, _ := os.UserHomeDir()
@@ -1074,14 +1084,9 @@ func (w *Window) downloadPatches() {
 		return
 	}
 	w.patchSetupError = nil
-	target := filepath.Join(w.cache, "Patches")
-	rgl := w.rglGame
+	target := assets.PatchCacheDirectory(w.cache)
 	w.runSetup(setupInstallingPatches, "Downloading patch assets", func(ctx context.Context) error {
-		progress := func(d, t int64) { w.report("Downloading Patches_v2.1.zip", d, t) }
-		if rgl {
-			return patch.DownloadRockstarAssets(ctx, w.client, target, progress)
-		}
-		return patch.DownloadAssets(ctx, w.client, download.PatchURL, target, progress)
+		return patch.DownloadAssets(ctx, w.client, download.PatchURL, target, w.patchDownloadProgress("Patches_v2.1.zip"))
 	}, func(e error) {
 		w.patchSetupError = e
 		if e == nil {

@@ -3,8 +3,11 @@ package ui
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -20,6 +23,83 @@ import (
 	"github.com/xxanqw/gtasa-open-downgrader/internal/testutil"
 	appwidget "github.com/xxanqw/gtasa-open-downgrader/internal/uiwidget"
 )
+
+func TestGameFolderChooserListsAllDetectedInstallations(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("uses a Wine registry fixture")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", "")
+	steam := filepath.Join(home, ".local", "share", "Steam")
+	library := filepath.Join(home, "Games", "Steam Library")
+	testutil.Write(t, steam, "steamapps/libraryfolders.vdf", `"libraryfolders" { "1" { "path" "`+filepath.ToSlash(library)+`" } }`)
+	testutil.Write(t, steam, "steamapps/appmanifest_12120.acf", `"AppState" { "appid" "12120" "installdir" "Grand Theft Auto San Andreas" }`)
+	testutil.Write(t, library, "steamapps/appmanifest_12120.acf", `"AppState" { "appid" "12120" "installdir" "Grand Theft Auto San Andreas German" }`)
+	global := filepath.Join(steam, "steamapps", "common", "Grand Theft Auto San Andreas")
+	german := filepath.Join(library, "steamapps", "common", "Grand Theft Auto San Andreas German")
+	testutil.Write(t, global, "gta-sa.exe", "Steam Global")
+	testutil.Write(t, german, "gta-sa.exe", "Steam German")
+
+	prefix := t.TempDir()
+	t.Setenv("WINEPREFIX", prefix)
+	testutil.Write(t, prefix, "system.reg", `WINE REGISTRY Version 2
+[Software\\Wow6432Node\\Rockstar Games\\GTA: San Andreas] 1796669278
+"InstallFolder"="C:\\Program Files\\Rockstar Games\\Grand Theft Auto San Andreas"
+`)
+	testutil.Write(t, prefix, "dosdevices/.fixture", "")
+	if err := os.Symlink("../drive_c", filepath.Join(prefix, "dosdevices", "c:")); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(prefix, "drive_c", "Program Files", "Rockstar Games", "Grand Theft Auto San Andreas")
+	testutil.Write(t, root, "gta_sa.exe", "game")
+	testutil.Write(t, root, "title.rgl", "marker")
+
+	manifest := game.Manifest{SourceVersions: []game.SourceVersion{
+		{Name: "NewSteam R2", EXEHash: testutil.Hash("Steam Global")},
+		{Name: "NewSteam R2 (German)", EXEHash: testutil.Hash("Steam German")},
+		{Name: game.RGLGlobalName, EXEHash: testutil.Hash("game")},
+	}}
+	folders := findGameFolders(t.Context(), global, manifest)
+	want := []gameFolder{
+		{path: global, edition: "NewSteam R2 (Global)", current: true},
+		{path: german, edition: "NewSteam R2 (German)"},
+		{path: root, edition: game.RGLGlobalName},
+	}
+	if !slices.Equal(folders, want) {
+		t.Fatalf("found %+v, want %+v", folders, want)
+	}
+	copyDir := filepath.Join(home, "Games", "GTA San Andreas (Modded)")
+	testutil.Write(t, copyDir, "gta_sa.exe", "moddable game")
+	testutil.Write(t, copyDir, ".downgrader/rgl-copy.json", `{"source":`+strconv.Quote(root)+`}`)
+	fromCopy := findGameFolders(t.Context(), copyDir, manifest)
+	if len(fromCopy) != len(want)+1 || fromCopy[0] != (gameFolder{path: copyDir, edition: "Rockstar moddable copy", current: true}) {
+		t.Fatalf("current moddable copy was not listed with the discovered installations: %+v", fromCopy)
+	}
+
+	w := newTestWindow(t)
+	w.window.Resize(fyne.NewSize(640, 480))
+	w.path.SetText(global)
+	w.showGameFolders(folders)
+	overlay := w.window.Canvas().Overlays().Top()
+	var use *appwidget.Button
+	for _, folder := range want {
+		use = findButton(overlay, "Use "+folder.edition+" folder at "+folder.path)
+		if use == nil {
+			t.Fatalf("folder chooser skipped %s", folder.edition)
+		}
+	}
+	if findButton(overlay, "Browse…") == nil {
+		t.Fatal("manual browsing is unavailable")
+	}
+	captureUX(t, w, "detected-game-folders-compact")
+	w.window.Resize(fyne.NewSize(940, 640))
+	captureUX(t, w, "detected-game-folders-desktop")
+	test.Tap(use)
+	if w.path.Text != root {
+		t.Fatalf("selected %q, want %q", w.path.Text, root)
+	}
+}
 
 func TestRockstarGameUsesCopyActionsAndLocalRecovery(t *testing.T) {
 	w := newTestWindow(t)

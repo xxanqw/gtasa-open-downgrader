@@ -79,3 +79,39 @@ func TestRockstarRestoreRequiresUsableCopyBackups(t *testing.T) {
 		t.Fatal("valid copy-local original was not found")
 	}
 }
+
+func TestRGLCopySupportsAdditionalManifestEditions(t *testing.T) {
+	const german = "rgl_german"
+	const target = "verified v1.0 US"
+	globalHash, germanHash := testutil.Hash("Global executable"), testutil.Hash("German executable")
+	manifest := game.Manifest{
+		Version: "2.1",
+		SourceVersions: []game.SourceVersion{
+			{ID: game.RGLGlobalEdition, Name: game.RGLGlobalName, EXEHash: globalHash},
+			{ID: german, Name: "Rockstar Games Launcher (German)", EXEHash: germanHash},
+		},
+		Files: []game.File{{
+			Path: "gta_sa.exe", Action: "copy", SourceHash: globalHash, TargetHash: testutil.Hash(target),
+			Sources: []game.PatchSource{{Hash: germanHash}}, ApplicableVersions: []string{game.RGLGlobalEdition, german},
+		}},
+	}
+	assets := t.TempDir()
+	testutil.Write(t, assets, "gta_sa.exe", target)
+	for id, executable := range map[string]string{game.RGLGlobalEdition: "Global executable", german: "German executable"} {
+		t.Run(id, func(t *testing.T) {
+			source := t.TempDir()
+			destination := filepath.Join(t.TempDir(), "Moddable copy")
+			testutil.Write(t, source, "gta_sa.exe", executable)
+			if err := (patch.Engine{}).ApplyToRGLCopy(t.Context(), source, destination, assets, manifest, nil); err != nil {
+				t.Fatal(err)
+			}
+			edition, err := manifest.SourceEdition(t.Context(), destination)
+			if err != nil || edition != id {
+				t.Fatalf("copy source edition = %q, %v", edition, err)
+			}
+			if testutil.Read(t, source, "gta_sa.exe") != executable || testutil.Read(t, destination, "gta_sa.exe") != target {
+				t.Fatal("expected an intact original and a downgraded copy")
+			}
+		})
+	}
+}

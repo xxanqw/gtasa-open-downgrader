@@ -41,6 +41,16 @@ func mtaRegistryCandidates() map[string][]string {
 	}
 	return result
 }
+
+func openMPWebView2Missing() bool {
+	const key = `SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
+	for _, root := range []registry.Key{registry.LOCAL_MACHINE, registry.CURRENT_USER} {
+		if version := registryString(root, key, "pv"); version != "" && version != "0.0.0.0" {
+			return false
+		}
+	}
+	return true
+}
 func registryString(root registry.Key, path, name string) string {
 	key, err := registry.OpenKey(root, path, registry.QUERY_VALUE|registry.WOW64_32KEY)
 	if err != nil {

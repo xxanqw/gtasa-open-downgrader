@@ -385,6 +385,18 @@ func TestMTAInstallerAcceptsVerifiedProtonCompletionCode(t *testing.T) {
 	}
 }
 
+func TestSAMPInstallerSuccessRequiresTheClientInTheGameFolder(t *testing.T) {
+	environment := Environment{GameDir: t.TempDir()}
+	if err := InstallerResult(ClientSAMP, environment, nil); err == nil {
+		t.Fatal("accepted installer success without SA-MP in the game folder")
+	}
+	file(t, filepath.Join(environment.GameDir, "samp.exe"))
+	file(t, filepath.Join(environment.GameDir, "samp.dll"))
+	if err := InstallerResult(ClientSAMP, environment, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestClientConfigParsingAndPathValidation(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, ConfigPath)

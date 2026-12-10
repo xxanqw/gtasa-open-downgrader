@@ -1,2 +1,6 @@
 1 ICON "internal/assets/steam-launcher-icon.ico"
 1 24 "scripts/windows.manifest"
+
+#define GTASA_FILE_DESCRIPTION "GTA SA Steam Launcher"
+#define GTASA_INTERNAL_NAME "gta-sa"
+#include "windows-version.rc"
