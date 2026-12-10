@@ -1,0 +1,20 @@
+when:
+  - event: [push, pull_request]
+    path:
+      exclude: ['**/README.md', 'docs/**', '.github/FUNDING.yml', '.gitignore']
+
+labels:
+  platform: linux/amd64
+  backend: docker
+
+steps:
+  - name: Go checks
+    image: golang:1.25-bookworm
+    commands:
+      - apt-get update
+      - apt-get install -y --no-install-recommends gcc pkg-config libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev python3
+      - go mod download
+      - test -z "$(gofmt -l cmd internal)"
+      - go test -race ./...
+      - go vet ./...
+      - bash scripts/test-patch-generator.sh
