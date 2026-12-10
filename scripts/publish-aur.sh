@@ -100,7 +100,7 @@ if git -C "$checkout" diff --cached --quiet; then
   echo "$pkgbase is already up to date."
   exit 0
 fi
-git -C "$checkout" -c user.name='github-actions[bot]' \
-  -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+git -C "$checkout" -c user.name='Woodpecker CI' \
+  -c user.email='ci@xxanqw.me' \
   commit -m "Update $pkgbase packaging"
 git -C "$checkout" push origin HEAD:refs/heads/master
