@@ -26,7 +26,7 @@ steps:
       GOMAXPROCS: '3'
     commands:
       - apt-get update -qq
-      - apt-get install -y --no-install-recommends gcc pkg-config libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev liblzma5 gcc-mingw-w64-x86-64 curl ca-certificates git patch xz-utils python3
+      - apt-get install -y --no-install-recommends gcc pkg-config libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev liblzma5 gcc-mingw-w64-x86-64 curl ca-certificates file git patch xz-utils python3
       - bash scripts/ci-release.sh build
 
   - name: Package Arch archives
