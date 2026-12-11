@@ -29,7 +29,8 @@ func isRGLInstallDir(dir string) bool {
 }
 
 // StartRGLGame starts the downgraded copy, through the optional mode chooser if installed.
-func StartRGLGame(ctx context.Context, root, source, selectedPrefix string) error {
+// The native app owns compatibility recovery on macOS, including launches from a CrossOver tile.
+func StartRGLGame(ctx context.Context, root, source, selectedPrefix string, recoverMultiplayer func(string) error) error {
 	if err := RequireGameClosed(); err != nil {
 		return err
 	}
@@ -50,6 +51,9 @@ func StartRGLGame(ctx context.Context, root, source, selectedPrefix string) erro
 	}
 	cmd.Dir = root
 	if runtime.GOOS == "darwin" {
+		if err := recoverMultiplayer(root); err != nil {
+			return fmt.Errorf("restore game files after multiplayer: %w", err)
+		}
 		return runCrossOverCommand(ctx, cmd, "start GTA San Andreas")
 	}
 	if err := cmd.Start(); err != nil {

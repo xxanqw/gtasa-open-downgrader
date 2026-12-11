@@ -19,7 +19,9 @@ Select the classic Rockstar Games Launcher installation. Install or import a v2.
 
 On Windows and Linux, choose **Play GTA** on Game. On Linux, open **Manage install** to see the Wine prefix, or change it in **Multiplayer → Wine prefix**. The app remembers the selection for the copy and uses it for **Play GTA** and multiplayer client setup.
 
-On macOS, choose **Play in CrossOver** to start single-player in the original installation's bottle. Choose **Save CrossOver launcher** to add **GTA San Andreas (Downgraded)** in CrossOver. Saving again updates the shortcut in that bottle to use the current copy. Store the copy in a folder such as `~/Games` so CrossOver can read the executable and its supporting files. A launcher for a copy on the Desktop, in Documents, or in Downloads needs permission to read that folder. GTA also uses Documents for saved games.
+On macOS, choose **Play in CrossOver** to start single-player in the original installation's bottle. Choose **Save CrossOver launcher** to add **GTA San Andreas (Downgraded)** in CrossOver. The shortcut runs Downgrader in the background to restore any files left over from an interrupted multiplayer session before starting GTA. Save the shortcut again if it was created by an earlier build or you move the app or the game folder.
+
+Store the copy in a folder such as `~/Games` so CrossOver can read the executable and its supporting files. A launcher for a copy on the Desktop, in Documents, or in Downloads needs permission to read that folder. GTA also uses Documents for saved games.
 
 On Windows and Linux, install the **Optional mode chooser** from Multiplayer to choose single-player or multiplayer at launch. **Multiplayer → Launch through Steam** has the shortcut instructions and Linux Proton launch options. Steam uses the shortcut's own compatibility prefix.
 

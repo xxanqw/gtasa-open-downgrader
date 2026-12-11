@@ -35,19 +35,39 @@ func SaveCrossOverLauncher(ctx context.Context, root, source, selected string) e
 	if err != nil {
 		return err
 	}
-	target, err := winedrive.WindowsPath(launch.bottle, executable)
+	downgrader, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	dir, err := winedrive.WindowsPath(launch.bottle, filepath.Dir(executable))
+	cmd, err := launch.shortcutCommand(ctx, downgrader, filepath.Dir(executable))
 	if err != nil {
 		return err
 	}
-	// Use the same Windows shortcut helper as CrossOver's Run Command dialog.
-	cmd := exec.CommandContext(ctx, launch.wine, "--bottle", filepath.Base(launch.bottle), "--no-gui",
-		"--wl-app", "cxmklnk", "--", "--startmenu", crossOverLauncher, "--target", target, "--workdir", dir)
-	cmd.Env = append(os.Environ(), "CX_BOTTLE_PATH="+filepath.Dir(launch.bottle))
 	return runCrossOverCommand(ctx, cmd, "save CrossOver launcher")
+}
+
+func (launch CrossOver) shortcutCommand(ctx context.Context, downgrader, root string) (*exec.Cmd, error) {
+	dir, err := winedrive.WindowsPath(launch.bottle, root)
+	if err != nil {
+		return nil, err
+	}
+	// A direct link to a Mach-O executable loses the arguments. cxnative
+	// forwards the native paths to Downgrader without going through a shell.
+	helper := filepath.Join(launch.bottle, "drive_c", "windows", "system32", "cxnative.exe")
+	if info, err := os.Stat(helper); err != nil || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("CrossOver bottle is missing cxnative.exe")
+	}
+	for _, path := range []string{downgrader, root, launch.bottle} {
+		if !filepath.IsAbs(path) || strings.ContainsAny(path, "\"\r\n") || strings.HasSuffix(path, `\`) {
+			return nil, fmt.Errorf("cannot quote path for a CrossOver shortcut: %q", path)
+		}
+	}
+	args := fmt.Sprintf(`--no-convert "%s" --game "%s" --play-crossover "%s"`, downgrader, root, launch.bottle)
+	cmd := exec.CommandContext(ctx, launch.wine, "--bottle", filepath.Base(launch.bottle), "--no-gui", "--no-convert",
+		"--wl-app", "cxmklnk", "--", "--startmenu", crossOverLauncher,
+		"--target", `C:\windows\system32\cxnative.exe`, "--args", args, "--workdir", dir)
+	cmd.Env = append(os.Environ(), "CX_BOTTLE_PATH="+filepath.Dir(launch.bottle))
+	return cmd, nil
 }
 
 func ResolveCrossOver(gameDir, source, selected string) (CrossOver, error) {

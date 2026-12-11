@@ -993,15 +993,7 @@ func (w *Window) playRGLGame() {
 		source = root
 	}
 	w.run("Starting GTA San Andreas", func(ctx context.Context) error {
-		if runtime.GOOS == "darwin" {
-			if err := platform.RequireGameClosed(); err != nil {
-				return err
-			}
-			if err := launcherapp.RecoverMultiplayer(root); err != nil {
-				return err
-			}
-		}
-		return platform.StartRGLGame(ctx, root, source, prefix)
+		return platform.StartRGLGame(ctx, root, source, prefix, launcherapp.RecoverMultiplayer)
 	}, nil)
 }
 

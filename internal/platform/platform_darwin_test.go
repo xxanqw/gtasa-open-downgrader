@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -105,5 +106,67 @@ func TestCrossOverRunKeepsWindowsPathsAndWaitsForChildren(t *testing.T) {
 	t.Setenv("CX_TEST_RESULT", "17")
 	if err := cx.Run(context.Background(), exe, "-P", "private-password"); err == nil || strings.Contains(err.Error(), "private-password") {
 		t.Fatalf("unsafe or missing launch error: %v", err)
+	}
+}
+
+func TestCrossOverShortcutLaunchesDowngraderForSavedGameAndBottle(t *testing.T) {
+	root := t.TempDir()
+	cx := CrossOver{wine: "/test/wine", bottle: filepath.Join(root, "Games Bottle")}
+	game := filepath.Join(root, "GTA SA (Modded)")
+	app := filepath.Join(root, "My App.app", "Contents", "MacOS", "downgrader")
+	for _, dir := range []string{game, filepath.Join(cx.bottle, "dosdevices")} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(root, filepath.Join(cx.bottle, "dosdevices", "y:")); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := cx.shortcutCommand(ctx, app, game); err == nil {
+		t.Fatal("shortcut requires the native application helper")
+	}
+	testutil.Write(t, cx.bottle, "drive_c/windows/system32/cxnative.exe", "MZ")
+	cmd, err := cx.shortcutCommand(ctx, app, game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := fmt.Sprintf(`--no-convert "%s" --game "%s" --play-crossover "%s"`, app, game, cx.bottle)
+	want := []string{"--startmenu", "GTA San Andreas (Downgraded).lnk", "--target", `C:\windows\system32\cxnative.exe`, "--args", args, "--workdir", `Y:\GTA SA (Modded)`}
+	sep := slices.Index(cmd.Args, "--")
+	if sep == -1 || !slices.Equal(cmd.Args[sep+1:], want) || !slices.Contains(cmd.Environ(), "CX_BOTTLE_PATH="+root) {
+		t.Fatalf("unexpected shortcut command: %q", cmd.Args)
+	}
+	if _, err := cx.shortcutCommand(ctx, app+`" --version`, game); err == nil {
+		t.Fatal("accepted an ambiguous shortcut argument")
+	}
+}
+
+func TestCrossOverRecoveryErrorStopsLaunch(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	wine := testutil.Write(t, home, "Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine", "#!/bin/sh\nexit 0\n")
+	if err := os.Chmod(wine, 0755); err != nil {
+		t.Fatal(err)
+	}
+	bottle := filepath.Join(home, "Games")
+	game := filepath.Join(home, "Modded Game")
+	testutil.Write(t, game, "gta_sa.exe", "MZ")
+	testutil.Write(t, bottle, "system.reg", "")
+	testutil.Write(t, bottle, "cxbottle.conf", "")
+	for _, dir := range []string{"drive_c", "dosdevices"} {
+		if err := os.MkdirAll(filepath.Join(bottle, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conflict := errors.New("samp.dll changed")
+	err := StartRGLGame(context.Background(), game, "", bottle, func(root string) error {
+		if root != game {
+			t.Fatalf("recovering %q instead of the selected copy %q", root, game)
+		}
+		return conflict
+	})
+	if !errors.Is(err, conflict) {
+		t.Fatalf("expected launch to stop on a recovery conflict, got %v", err)
 	}
 }
