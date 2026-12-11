@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"runtime"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -11,6 +12,10 @@ import (
 )
 
 func TestMTAManagerShowsActionsForSelectedVersion(t *testing.T) {
+	useLabel, useDescription := "Use in Steam…", "Use MTA 1.7 in the Steam launcher"
+	if runtime.GOOS == "darwin" {
+		useLabel, useDescription = "Use version…", "Use MTA 1.7 in the downgrader"
+	}
 	for _, installed := range []bool{false, true} {
 		state := "fresh"
 		if installed {
@@ -50,7 +55,7 @@ func TestMTAManagerShowsActionsForSelectedVersion(t *testing.T) {
 			if versions == nil || versions.Length() != versionCount {
 				t.Fatalf("expected %d versions", versionCount)
 			}
-			if installed && (findButton(overlay, "Reinstall…") == nil || findButton(overlay, "Uninstall…") == nil || findButton(overlay, "Use in Steam…") != nil) {
+			if installed && (findButton(overlay, "Reinstall…") == nil || findButton(overlay, "Uninstall…") == nil || findButton(overlay, useLabel) != nil) {
 				t.Fatal("active version did not show the installed actions")
 			}
 			if !installed && findButton(overlay, "Install 1.6…") == nil {
@@ -62,20 +67,20 @@ func TestMTAManagerShowsActionsForSelectedVersion(t *testing.T) {
 			versions.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
 			w.window.Canvas().Capture()
 			if installed {
-				use := findButton(overlay, "Use in Steam…")
-				if use == nil || use.AccessibilityLabel() != "Use MTA 1.7 in the Steam launcher" {
-					t.Fatal("the other installed version did not offer its Steam selection action")
+				use := findButton(overlay, useLabel)
+				if use == nil || use.AccessibilityLabel() != useDescription {
+					t.Fatal("the other installed version did not offer its selection action")
 				}
 			}
 			if !installed && (findButton(overlay, "Install 1.7…") == nil || findButton(overlay, "Install 1.6…") != nil) {
 				t.Fatal("switching versions did not replace the install action")
 			}
 			if choice, err := multiplayer.LoadMTAChoice(root); err != nil || choice != "" {
-				t.Fatalf("browsing versions changed the Steam choice to %q: %v", choice, err)
+				t.Fatalf("browsing versions changed the active version to %q: %v", choice, err)
 			}
 			w.window.Resize(fyne.NewSize(640, 480))
 			captureUX(t, w, "mta-manager-"+state+"-compact")
-			w.closing = true // Keep the fixture from re-detecting Steam after the dialog closes.
+			w.closing = true // Keep the fixture from re-detecting clients after the dialog closes.
 			versions.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEscape})
 			if w.window.Canvas().Overlays().Top() != nil {
 				t.Fatal("Escape did not close the dialog from the version picker")

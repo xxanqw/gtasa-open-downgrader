@@ -51,7 +51,7 @@ type Environment struct {
 	WinePrefix        string
 	LocalAppData      string
 	CompatibilityTool string
-	OpenMPProton      bool
+	PortableOpenMP    bool
 }
 
 func (connection OpenMPConnection) Arguments(gameDir string) ([]string, error) {
@@ -172,7 +172,7 @@ func detect(environment Environment, registry map[ClientID][]string) []Client {
 				candidates = append(candidates, path)
 			}
 		case ClientOpenMP:
-			if environment.OpenMPProton {
+			if environment.PortableOpenMP {
 				if portable, err := openMPPortablePath(environment); err == nil && regular(portable) {
 					clients[i].Installed = true
 					clients[i].Executable = portable
@@ -335,18 +335,18 @@ func (runner DirectRunner) Run(ctx context.Context, executable string, arguments
 	return runner.Executor.Execute(ctx, filepath.Dir(executable), executable, arguments...)
 }
 
-type ProtonContext interface {
+type WineContext interface {
 	Run(context.Context, string, ...string) error
 }
 
 type PrepareFunc func(context.Context, ClientID, Environment) error
 
-type ProtonRunner struct {
-	Context     ProtonContext
+type WineRunner struct {
+	Context     WineContext
 	PrepareFunc PrepareFunc
 }
 
-func (runner ProtonRunner) Prepare(ctx context.Context, id ClientID, environment Environment) ([]string, error) {
+func (runner WineRunner) Prepare(ctx context.Context, id ClientID, environment Environment) ([]string, error) {
 	if runner.PrepareFunc != nil {
 		if err := runner.PrepareFunc(ctx, id, environment); err != nil {
 			return nil, err
@@ -354,16 +354,16 @@ func (runner ProtonRunner) Prepare(ctx context.Context, id ClientID, environment
 	}
 	if id == ClientSAMP {
 		if environment.WindowsGameDir == "" {
-			return nil, fmt.Errorf("GTA directory is not mapped into the Proton prefix")
+			return nil, fmt.Errorf("GTA directory is not mapped into the Wine prefix")
 		}
 		return []string{"/D=" + environment.WindowsGameDir}, nil
 	}
 	return nil, nil
 }
 
-func (runner ProtonRunner) Run(ctx context.Context, executable string, arguments ...string) error {
+func (runner WineRunner) Run(ctx context.Context, executable string, arguments ...string) error {
 	if runner.Context == nil {
-		return errors.New("Proton context is not configured")
+		return errors.New("Wine context is not configured")
 	}
 	if !regular(executable) {
 		return fmt.Errorf("installer %q is missing or is not a regular file", executable)

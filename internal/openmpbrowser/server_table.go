@@ -1,4 +1,4 @@
-package main
+package openmpbrowser
 
 import (
 	"fyne.io/fyne/v2"

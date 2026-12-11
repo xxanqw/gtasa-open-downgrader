@@ -574,6 +574,418 @@
         "path": "golang.org/x/text",
         "version": "v0.40.0"
       }
+    ],
+    "macos-intel": [
+      {
+        "path": "al.essio.dev/pkg/shellescape",
+        "version": "v1.5.1"
+      },
+      {
+        "path": "fyne.io/fyne/v2",
+        "version": "v2.8.1"
+      },
+      {
+        "path": "fyne.io/systray",
+        "version": "v1.12.3-0.20260810170012-af4e8e793ec4"
+      },
+      {
+        "path": "github.com/BurntSushi/toml",
+        "version": "v1.6.0"
+      },
+      {
+        "path": "github.com/FyshOS/fancyfs",
+        "version": "v0.0.1"
+      },
+      {
+        "path": "github.com/ProtonMail/go-crypto",
+        "version": "v1.0.0"
+      },
+      {
+        "path": "github.com/andybalholm/brotli",
+        "version": "v1.2.2"
+      },
+      {
+        "path": "github.com/anthonynsimon/bild",
+        "version": "v0.14.0"
+      },
+      {
+        "path": "github.com/bodgit/plumbing",
+        "version": "v1.3.0"
+      },
+      {
+        "path": "github.com/bodgit/sevenzip",
+        "version": "v1.6.5"
+      },
+      {
+        "path": "github.com/bodgit/windows",
+        "version": "v1.0.1"
+      },
+      {
+        "path": "github.com/clipperhouse/uax29/v2",
+        "version": "v2.2.0"
+      },
+      {
+        "path": "github.com/cloudflare/circl",
+        "version": "v1.3.8"
+      },
+      {
+        "path": "github.com/fsnotify/fsnotify",
+        "version": "v1.9.0"
+      },
+      {
+        "path": "github.com/fyne-io/image",
+        "version": "v0.1.1"
+      },
+      {
+        "path": "github.com/fyne-io/oksvg",
+        "version": "v0.2.0"
+      },
+      {
+        "path": "github.com/go-gl/gl",
+        "version": "v0.0.0-20260331235117-4566fea9a276"
+      },
+      {
+        "path": "github.com/go-gl/glfw/v3.4/glfw",
+        "version": "v0.1.0-pre.1.0.20260707082822-2a407d02d01a"
+      },
+      {
+        "path": "github.com/go-text/render",
+        "version": "v0.2.1"
+      },
+      {
+        "path": "github.com/go-text/typesetting",
+        "version": "v0.3.4"
+      },
+      {
+        "path": "github.com/godbus/dbus/v5",
+        "version": "v5.2.2"
+      },
+      {
+        "path": "github.com/google/uuid",
+        "version": "v1.6.0"
+      },
+      {
+        "path": "github.com/hashicorp/golang-lru/v2",
+        "version": "v2.0.7"
+      },
+      {
+        "path": "github.com/howeyc/gopass",
+        "version": "v0.0.0-20210920133722-c8aef6fb66ef"
+      },
+      {
+        "path": "github.com/jeandeaual/go-locale",
+        "version": "v0.0.0-20250612000132-0ef82f21eade"
+      },
+      {
+        "path": "github.com/jsummers/gobmp",
+        "version": "v0.0.0-20230614200233-a9de23ed2e25"
+      },
+      {
+        "path": "github.com/klauspost/compress",
+        "version": "v1.19.0"
+      },
+      {
+        "path": "github.com/mattn/go-runewidth",
+        "version": "v0.0.24"
+      },
+      {
+        "path": "github.com/ncruces/zenity",
+        "version": "v0.10.15"
+      },
+      {
+        "path": "github.com/nfnt/resize",
+        "version": "v0.0.0-20180221191011-83c6a9932646"
+      },
+      {
+        "path": "github.com/nicksnyder/go-i18n/v2",
+        "version": "v2.5.1"
+      },
+      {
+        "path": "github.com/pierrec/lz4/v4",
+        "version": "v4.1.27"
+      },
+      {
+        "path": "github.com/sassoftware/relic/v8",
+        "version": "v8.2.0"
+      },
+      {
+        "path": "github.com/spf13/afero",
+        "version": "v1.15.0"
+      },
+      {
+        "path": "github.com/spf13/cobra",
+        "version": "v1.8.1"
+      },
+      {
+        "path": "github.com/spf13/pflag",
+        "version": "v1.0.5"
+      },
+      {
+        "path": "github.com/srwiley/oksvg",
+        "version": "v0.0.0-20221011165216-be6e8873101c"
+      },
+      {
+        "path": "github.com/srwiley/rasterx",
+        "version": "v0.0.0-20220730225603-2ab79fcdd4ef"
+      },
+      {
+        "path": "github.com/stangelandcl/ppmd",
+        "version": "v0.1.1"
+      },
+      {
+        "path": "github.com/ulikunitz/xz",
+        "version": "v0.5.15"
+      },
+      {
+        "path": "github.com/yuin/goldmark",
+        "version": "v1.8.2"
+      },
+      {
+        "path": "github.com/zalando/go-keyring",
+        "version": "v0.2.6"
+      },
+      {
+        "path": "go4.org",
+        "version": "v0.0.0-20260112195520-a5071408f32f"
+      },
+      {
+        "path": "golang.org/x/crypto",
+        "version": "v0.46.0"
+      },
+      {
+        "path": "golang.org/x/image",
+        "version": "v0.44.0"
+      },
+      {
+        "path": "golang.org/x/mod",
+        "version": "v0.40.0"
+      },
+      {
+        "path": "golang.org/x/net",
+        "version": "v0.48.0"
+      },
+      {
+        "path": "golang.org/x/sys",
+        "version": "v0.47.0"
+      },
+      {
+        "path": "golang.org/x/term",
+        "version": "v0.38.0"
+      },
+      {
+        "path": "golang.org/x/text",
+        "version": "v0.40.0"
+      },
+      {
+        "path": "software.sslmate.com/src/go-pkcs12",
+        "version": "v0.5.0"
+      }
+    ],
+    "macos-apple-silicon": [
+      {
+        "path": "al.essio.dev/pkg/shellescape",
+        "version": "v1.5.1"
+      },
+      {
+        "path": "fyne.io/fyne/v2",
+        "version": "v2.8.1"
+      },
+      {
+        "path": "fyne.io/systray",
+        "version": "v1.12.3-0.20260810170012-af4e8e793ec4"
+      },
+      {
+        "path": "github.com/BurntSushi/toml",
+        "version": "v1.6.0"
+      },
+      {
+        "path": "github.com/FyshOS/fancyfs",
+        "version": "v0.0.1"
+      },
+      {
+        "path": "github.com/ProtonMail/go-crypto",
+        "version": "v1.0.0"
+      },
+      {
+        "path": "github.com/andybalholm/brotli",
+        "version": "v1.2.2"
+      },
+      {
+        "path": "github.com/anthonynsimon/bild",
+        "version": "v0.14.0"
+      },
+      {
+        "path": "github.com/bodgit/plumbing",
+        "version": "v1.3.0"
+      },
+      {
+        "path": "github.com/bodgit/sevenzip",
+        "version": "v1.6.5"
+      },
+      {
+        "path": "github.com/bodgit/windows",
+        "version": "v1.0.1"
+      },
+      {
+        "path": "github.com/clipperhouse/uax29/v2",
+        "version": "v2.2.0"
+      },
+      {
+        "path": "github.com/cloudflare/circl",
+        "version": "v1.3.8"
+      },
+      {
+        "path": "github.com/fsnotify/fsnotify",
+        "version": "v1.9.0"
+      },
+      {
+        "path": "github.com/fyne-io/image",
+        "version": "v0.1.1"
+      },
+      {
+        "path": "github.com/fyne-io/oksvg",
+        "version": "v0.2.0"
+      },
+      {
+        "path": "github.com/go-gl/gl",
+        "version": "v0.0.0-20260331235117-4566fea9a276"
+      },
+      {
+        "path": "github.com/go-gl/glfw/v3.4/glfw",
+        "version": "v0.1.0-pre.1.0.20260707082822-2a407d02d01a"
+      },
+      {
+        "path": "github.com/go-text/render",
+        "version": "v0.2.1"
+      },
+      {
+        "path": "github.com/go-text/typesetting",
+        "version": "v0.3.4"
+      },
+      {
+        "path": "github.com/godbus/dbus/v5",
+        "version": "v5.2.2"
+      },
+      {
+        "path": "github.com/google/uuid",
+        "version": "v1.6.0"
+      },
+      {
+        "path": "github.com/hashicorp/golang-lru/v2",
+        "version": "v2.0.7"
+      },
+      {
+        "path": "github.com/howeyc/gopass",
+        "version": "v0.0.0-20210920133722-c8aef6fb66ef"
+      },
+      {
+        "path": "github.com/jeandeaual/go-locale",
+        "version": "v0.0.0-20250612000132-0ef82f21eade"
+      },
+      {
+        "path": "github.com/jsummers/gobmp",
+        "version": "v0.0.0-20230614200233-a9de23ed2e25"
+      },
+      {
+        "path": "github.com/klauspost/compress",
+        "version": "v1.19.0"
+      },
+      {
+        "path": "github.com/mattn/go-runewidth",
+        "version": "v0.0.24"
+      },
+      {
+        "path": "github.com/ncruces/zenity",
+        "version": "v0.10.15"
+      },
+      {
+        "path": "github.com/nfnt/resize",
+        "version": "v0.0.0-20180221191011-83c6a9932646"
+      },
+      {
+        "path": "github.com/nicksnyder/go-i18n/v2",
+        "version": "v2.5.1"
+      },
+      {
+        "path": "github.com/pierrec/lz4/v4",
+        "version": "v4.1.27"
+      },
+      {
+        "path": "github.com/sassoftware/relic/v8",
+        "version": "v8.2.0"
+      },
+      {
+        "path": "github.com/spf13/afero",
+        "version": "v1.15.0"
+      },
+      {
+        "path": "github.com/spf13/cobra",
+        "version": "v1.8.1"
+      },
+      {
+        "path": "github.com/spf13/pflag",
+        "version": "v1.0.5"
+      },
+      {
+        "path": "github.com/srwiley/oksvg",
+        "version": "v0.0.0-20221011165216-be6e8873101c"
+      },
+      {
+        "path": "github.com/srwiley/rasterx",
+        "version": "v0.0.0-20220730225603-2ab79fcdd4ef"
+      },
+      {
+        "path": "github.com/stangelandcl/ppmd",
+        "version": "v0.1.1"
+      },
+      {
+        "path": "github.com/ulikunitz/xz",
+        "version": "v0.5.15"
+      },
+      {
+        "path": "github.com/yuin/goldmark",
+        "version": "v1.8.2"
+      },
+      {
+        "path": "github.com/zalando/go-keyring",
+        "version": "v0.2.6"
+      },
+      {
+        "path": "go4.org",
+        "version": "v0.0.0-20260112195520-a5071408f32f"
+      },
+      {
+        "path": "golang.org/x/crypto",
+        "version": "v0.46.0"
+      },
+      {
+        "path": "golang.org/x/image",
+        "version": "v0.44.0"
+      },
+      {
+        "path": "golang.org/x/mod",
+        "version": "v0.40.0"
+      },
+      {
+        "path": "golang.org/x/net",
+        "version": "v0.48.0"
+      },
+      {
+        "path": "golang.org/x/sys",
+        "version": "v0.47.0"
+      },
+      {
+        "path": "golang.org/x/term",
+        "version": "v0.38.0"
+      },
+      {
+        "path": "golang.org/x/text",
+        "version": "v0.40.0"
+      },
+      {
+        "path": "software.sslmate.com/src/go-pkcs12",
+        "version": "v0.5.0"
+      }
     ]
   },
   "notices": [
@@ -1084,5 +1496,5 @@
     }
   ],
   "mpl_source_sha256": "95a073fdf09822e1a5f065753e7f063c6dc27ef53f1beb31f1f37c891c6a9235",
-  "notices_sha256": "058adaaf700344af2b92cd571545a9a75c57f0d2a0db036872c3bd827ee4c44f"
+  "notices_sha256": "c24e6c54a059c9a184fca0a000325aec363f48fb704fc2f105d404ec129d2fb2"
 }

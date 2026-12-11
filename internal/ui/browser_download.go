@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -83,7 +84,7 @@ func (w *Window) browserModDownload(ctx context.Context, raw, destination, check
 	for {
 		request := promptRequest{title: "Download mod in your browser"}
 		request.present = func(done func(string, bool)) func() {
-			text := "ShareMods requires a browser confirmation. Open the official page, complete its check, then click Download.\n\nExpected file: " + filename + "\nWatching folder: " + directory + "\n\nOnly a new completed matching ZIP/7z will be copied and validated. Existing/unrelated files are ignored, and your download is kept. Use the folder button if your browser saves elsewhere. Cancel stops waiting; it does not cancel the browser download."
+			text := "ShareMods requires a browser confirmation. Open the official page, complete its check, then click Download.\n\nExpected file: " + filename + "\nWatching folder: " + directory + "\n\nNew completed matching downloads are copied and validated. Existing downloads are kept. Use the folder button if your browser saves elsewhere." + safariDownloadHint()
 			modal := appwidget.ShowModal(w.window, appwidget.ModalOptions{
 				Title: request.title, Body: promptText(text), Actions: []appwidget.ModalAction{
 					{Text: "Cancel"}, {ID: "folder", Text: "Choose download folder…"}, {ID: "open", Text: "Open download page", Importance: widget.HighImportance},
@@ -141,7 +142,7 @@ func (w *Window) browserModDownload(ctx context.Context, raw, destination, check
 	if err := waitForBrowserArchive(ctx, watcher, directory, filename, destination, checksum, folders, func(folder, message string) {
 		w.post(func() {
 			w.app.Preferences().SetString("mod-download-directory", folder)
-			w.browserDetails = "Expected file: " + filename + "\nWatching folder: " + folder + "\nFinish the browser download. Only new completed matching archives are accepted. Cancel stops waiting, not the browser download."
+			w.browserDetails = "Expected file: " + filename + "\nWatching folder: " + folder + "\nFinish the browser download." + safariDownloadHint()
 			w.refreshProgressFooter()
 		})
 		w.report(message, 0, 0)
@@ -163,4 +164,11 @@ func (w *Window) browserModDownload(ctx context.Context, raw, destination, check
 		progress(info.Size(), info.Size())
 	}
 	return nil
+}
+
+func safariDownloadHint() string {
+	if runtime.GOOS != "darwin" {
+		return ""
+	}
+	return "\n\nIf Safari unpacks a ZIP, the app can use the new matching folder for mods without an archive checksum."
 }

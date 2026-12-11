@@ -4,7 +4,7 @@
 
 ## Build from source
 
-Requires **Go 1.25+**, an **amd64** target, and a C compiler for Fyne's CGO desktop driver. Run commands from the repository root. Shell build scripts also require Python 3 to validate third-party notices.
+Requires **Go 1.25+** and a C compiler for Fyne's CGO desktop driver. Windows and Linux packages target **amd64**. Run commands from the repository root. Shell build scripts also require Python 3 to validate third-party notices.
 
 ### Linux
 
@@ -36,6 +36,23 @@ go run ./cmd/downgrader
 ```
 
 Build outputs go to `dist/`. Windows builds also produce the Steam launcher, `gta-sa.exe`. For Linux-to-Windows cross-builds and AppImage packaging, see the [Woodpecker release workflow](../.woodpecker/release.yml) and [launcher build script](../scripts/build-launcher.sh).
+
+### macOS
+
+On an Intel or Apple Silicon Mac, install the Xcode Command Line Tools (`xcode-select --install`), Go, and Python 3. Build and open the app from the repository root.
+
+```bash
+./scripts/build.sh online
+open dist/gtasa-open-downgrader-darwin.app
+```
+
+The script uses the Apple macOS SDK to build and verify both `arm64` and `x86_64` slices of the app and its xdelta3 helper. Both components target macOS 15.0 Sequoia. It checks hashes for the xdelta3 and liblzma sources and links liblzma into the helper. The resulting app is ad hoc signed. App updates on macOS replace the whole bundle.
+
+Use the same Go version, Xcode/SDK version, and `VERSION` when repeating a build. Set `BUILD_JOBS` and `GOMAXPROCS` to limit parallelism. Both default to 2 for the macOS packaging step. A standalone developer build and `go test` look for xdelta3 on `PATH`. Run the checks with the packaged helper on `PATH`.
+
+```bash
+PATH="$PWD/dist/gtasa-open-downgrader-darwin.app/Contents/Helpers:$PATH" go test ./...
+```
 
 ### Offline builds
 

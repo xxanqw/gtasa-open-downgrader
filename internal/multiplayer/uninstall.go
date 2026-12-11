@@ -36,9 +36,9 @@ func UninstallerPath(client Client, environment Environment) (string, error) {
 }
 
 // Uninstall runs the client's own uninstaller. For open.mp it also removes the
-// managed command-line client data added by the Linux integration.
+// managed command-line client data added by the portable installation.
 func Uninstall(ctx context.Context, id ClientID, environment Environment, runner Runner) (UninstallResult, error) {
-	if id == ClientOpenMP && environment.OpenMPProton {
+	if id == ClientOpenMP && environment.PortableOpenMP {
 		unlock, err := lockOpenMPPortable(environment.LocalAppData)
 		if err != nil {
 			return UninstallResult{}, err

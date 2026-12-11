@@ -3,6 +3,8 @@ package ui
 import (
 	"context"
 	"fmt"
+	"runtime"
+
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
 	appwidget "github.com/xxanqw/gtasa-open-downgrader/internal/uiwidget"
@@ -34,11 +36,24 @@ func (w *Window) showMTAInstallerGuideFor(environment multiplayer.Environment, r
 			prefixDetail = "Uses the Wine prefix selected in Multiplayer."
 			playStep = "Use Play GTA with the optional mode chooser to start MTA afterwards."
 		}
-		setup := container.NewVBox(appwidget.GuideNotice(runnerName+" prefix", prefixDetail, widget.MediumImportance), appwidget.GuideSection("Automatic fonts", appwidget.ModalText("Missing Tahoma regular/bold and Verdana are prepared automatically from original SourceForge packages. Packages and fonts are SHA-256 verified; existing fonts are not overwritten.")), appwidget.NewModalLink("Microsoft font terms", mustURL(mtafonts.FontTermsURL)))
+		environmentTitle := runnerName + " prefix"
+		if runtime.GOOS == "darwin" {
+			runnerName = "CrossOver"
+			environmentTitle = "CrossOver bottle"
+			prefixDetail = environment.WinePrefix
+			playStep = "Downgrader will reappear when you close the installer. Choose Play next to MTA."
+		}
+		setup := container.NewVBox(appwidget.GuideNotice(environmentTitle, prefixDetail, widget.MediumImportance), appwidget.GuideSection("Automatic fonts", appwidget.ModalText("Missing Tahoma regular/bold and Verdana are prepared automatically from original SourceForge packages. Packages and fonts are SHA-256 verified; existing fonts are not overwritten.")), appwidget.NewModalLink("Microsoft font terms", mustURL(mtafonts.FontTermsURL)))
 		if warning := multiplayer.MTAProtonWarning(environment.CompatibilityTool); warning != "" {
 			setup.Add(appwidget.GuideNotice("Proton advisory", warning, widget.WarningImportance))
 		}
-		installer := container.NewVBox(appwidget.GuideSection("GTA folder", appwidget.GuideCode(w.window, environment.WindowsGameDir)), appwidget.GuideBullets("Keep MTA in its normal separate installation folder, not inside the GTA folder.", "Select the GTA folder shown above.", "Uncheck ‘Launch MTA’ when the installer finishes.", playStep), appwidget.GuideNotice("Best-effort Linux support", "Compatibility varies with the Wine or Proton runner and server anti-cheat settings.", widget.WarningImportance), appwidget.NewModalLink("Official Linux guide", mustURL(multiplayer.MTALinuxGuideURL)))
+		installer := container.NewVBox(appwidget.GuideSection("GTA folder", appwidget.GuideCode(w.window, environment.WindowsGameDir)), appwidget.GuideBullets("Keep MTA in its normal separate installation folder, not inside the GTA folder.", "Select the GTA folder shown above.", "Uncheck ‘Launch MTA’ when the installer finishes.", playStep))
+		if runtime.GOOS == "darwin" {
+			installer.Add(appwidget.GuideNotice("Experimental macOS support", "CrossOver compatibility varies with the client version and server anti-cheat settings.", widget.WarningImportance))
+		} else {
+			installer.Add(appwidget.GuideNotice("Best-effort Linux support", "Compatibility varies with the Wine or Proton runner and server anti-cheat settings.", widget.WarningImportance))
+			installer.Add(appwidget.NewModalLink("Official Linux guide", mustURL(multiplayer.MTALinuxGuideURL)))
+		}
 		title := "Install MTA with " + runnerName
 		if version != "" {
 			title = "Install MTA " + version + " with " + runnerName

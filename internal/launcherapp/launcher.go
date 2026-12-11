@@ -1,4 +1,4 @@
-// Package launcherapp contains the network-free runtime used by gta-sa.exe.
+// Package launcherapp contains the network-free runtime used by gta-sa.exe and the macOS app.
 package launcherapp
 
 import (
@@ -23,6 +23,7 @@ type Executor func(context.Context, string, string, ...string) error
 type gameProcessSet map[uint32]struct{}
 
 type Runtime struct {
+	environment           multiplayer.Environment
 	GameDir               string
 	Execute               Executor
 	snapshotGameProcesses func() (gameProcessSet, error)
@@ -38,6 +39,18 @@ func New(gameDir string) *Runtime {
 	}
 }
 
+// NewWithRunner keeps file operations on host paths and runs Windows clients
+// through the same bottle the user chose for installation.
+func NewWithRunner(env multiplayer.Environment, runner multiplayer.Runner, guard func() error) *Runtime {
+	r := New(env.GameDir)
+	r.environment = env
+	r.Execute = func(ctx context.Context, _ string, exe string, args ...string) error {
+		return runner.Run(ctx, exe, args...)
+	}
+	r.snapshotGameProcesses = func() (gameProcessSet, error) { return nil, guard() }
+	return r
+}
+
 func RunningUnderProton() bool {
 	return os.Getenv("STEAM_COMPAT_DATA_PATH") != "" || os.Getenv("STEAM_COMPAT_CLIENT_INSTALL_PATH") != "" || os.Getenv("PROTON_VERSION") != ""
 }
@@ -47,7 +60,10 @@ func (runtime *Runtime) Clients() []multiplayer.Client {
 }
 
 func (runtime *Runtime) clientEnvironment() multiplayer.Environment {
-	return multiplayer.Environment{GameDir: runtime.GameDir, OpenMPProton: RunningUnderProton()}
+	if runtime.environment.GameDir != "" {
+		return runtime.environment
+	}
+	return multiplayer.Environment{GameDir: runtime.GameDir, PortableOpenMP: RunningUnderProton()}
 }
 
 func (runtime *Runtime) SinglePlayer(ctx context.Context, arguments ...string) error {
@@ -83,11 +99,15 @@ func (runtime *Runtime) OpenMP(ctx context.Context, connection multiplayer.OpenM
 	if err := runtime.restoreCompatibility(); err != nil {
 		return err
 	}
-	arguments, err := connection.Arguments(runtime.GameDir)
+	environment := runtime.clientEnvironment()
+	dir := environment.WindowsGameDir
+	if dir == "" {
+		dir = runtime.GameDir
+	}
+	arguments, err := connection.Arguments(dir)
 	if err != nil {
 		return err
 	}
-	environment := runtime.clientEnvironment()
 	clientPath, err := multiplayer.OpenMPClientPath(environment)
 	if err != nil {
 		return err
@@ -237,6 +257,12 @@ func (runtime *Runtime) runWithOpenMPSAMP(ctx context.Context, client multiplaye
 		return errors.Join(fmt.Errorf("install selected open.mp SA-MP client: %w", err), runtime.restoreOpenMPSAMP())
 	}
 	return runtime.run(ctx, client.WorkingDir, client.Executable, arguments...)
+}
+
+// RecoverMultiplayer restores temporary files left by an interrupted session
+// before handing off to an external single-player launcher.
+func RecoverMultiplayer(gameDir string) error {
+	return New(gameDir).restoreCompatibility()
 }
 
 func (runtime *Runtime) restoreCompatibility() error {

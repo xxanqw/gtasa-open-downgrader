@@ -7,10 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"al.essio.dev/pkg/shellescape"
+	"github.com/xxanqw/gtasa-open-downgrader/internal/winedrive"
 	"gopkg.in/yaml.v3"
 )
 
@@ -40,24 +42,6 @@ func ResolveWinePrefix(selected, source, gameDir string) (string, error) {
 	return "", fmt.Errorf("choose an existing Wine prefix in Multiplayer (the folder containing drive_c and system.reg)")
 }
 
-// ValidateWinePrefix returns the canonical path of an initialized prefix.
-func ValidateWinePrefix(path string) (string, error) {
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	prefix, err := filepath.EvalSymlinks(absolute)
-	if err == nil {
-		drive, driveErr := os.Stat(filepath.Join(prefix, "drive_c"))
-		devices, devicesErr := os.Stat(filepath.Join(prefix, "dosdevices"))
-		registry, registryErr := os.Stat(filepath.Join(prefix, "system.reg"))
-		if driveErr == nil && drive.IsDir() && devicesErr == nil && devices.IsDir() && registryErr == nil && registry.Mode().IsRegular() {
-			return prefix, nil
-		}
-	}
-	return "", fmt.Errorf("%s is not an initialized Wine prefix. Choose the folder containing drive_c, dosdevices and system.reg", path)
-}
-
 func containingWinePrefix(location string) string {
 	if resolved, err := filepath.EvalSymlinks(location); err == nil {
 		location = resolved
@@ -66,6 +50,50 @@ func containingWinePrefix(location string) string {
 		if filepath.Base(dir) == "drive_c" {
 			prefix, _ := ValidateWinePrefix(filepath.Dir(dir))
 			return prefix
+		}
+	}
+	return ""
+}
+
+func rglWinePrefixes() []string {
+	raw := []string{os.Getenv("WINEPREFIX")}
+	if home, err := os.UserHomeDir(); err == nil {
+		raw = append(raw, filepath.Join(home, ".wine"))
+		data := os.Getenv("XDG_DATA_HOME")
+		if !filepath.IsAbs(data) {
+			data = filepath.Join(home, ".local", "share")
+		}
+		for _, root := range []string{
+			filepath.Join(data, "bottles", "bottles"),
+			filepath.Join(home, ".var", "app", bottlesAppID, "data", "bottles", "bottles"),
+		} {
+			bottles, _ := os.ReadDir(root)
+			for _, bottle := range bottles {
+				raw = append(raw, filepath.Join(root, bottle.Name()))
+			}
+		}
+	}
+	var prefixes []string
+	for _, candidate := range raw {
+		if candidate == "" {
+			continue
+		}
+		if prefix, err := ValidateWinePrefix(candidate); err == nil && !slices.Contains(prefixes, prefix) {
+			prefixes = append(prefixes, prefix)
+		}
+	}
+	return prefixes
+}
+
+func rglWinePrefixFor(source string) string {
+	if !isRGLInstallDir(source) {
+		return ""
+	}
+	for _, prefix := range rglWinePrefixes() {
+		for _, dir := range rglWineGameDirs(prefix) {
+			if winedrive.SameDirectory(dir, source) {
+				return prefix
+			}
 		}
 	}
 	return ""

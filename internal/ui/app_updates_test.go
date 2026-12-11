@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -9,6 +10,13 @@ import (
 )
 
 func TestAppUpdateWaitsForGameScan(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		w := newTestWindow(t)
+		if w.updateButton != nil || w.updateSource != nil || w.appInstallation.UpdateInstructions == "" {
+			t.Fatal("macOS updates should replace the application bundle")
+		}
+		return
+	}
 	for _, test := range []struct {
 		name   string
 		notice bool

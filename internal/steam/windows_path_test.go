@@ -68,9 +68,12 @@ func TestEnsureDriveMappingCreatesVisibleDedicatedDrive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	game, _ = filepath.Abs(game)
-	if resolved != game {
-		t.Fatalf("mapping target = %q, want %q", resolved, game)
+	want, err := filepath.EvalSymlinks(game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved != want {
+		t.Fatalf("mapping target = %q, want %q", resolved, want)
 	}
 	again, err := proton.EnsureDriveMapping(game)
 	if err != nil || again != got {
@@ -108,7 +111,10 @@ func TestEnsureGameDirectoryMappingMigratesDriveRootLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(root, "compatdata", "pfx", "drive_c", ".gtasa-open-downgrader", "game-drive")
+	want, err := filepath.EvalSymlinks(filepath.Join(root, "compatdata", "pfx", "drive_c", ".gtasa-open-downgrader", "game-drive"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if resolved != want {
 		t.Fatalf("mapping target = %q, want filtered view %q", resolved, want)
 	}

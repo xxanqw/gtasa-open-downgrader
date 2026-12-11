@@ -42,6 +42,9 @@ func (t multiplayerNoticeTheme) Color(name fyne.ThemeColorName, variant fyne.The
 }
 
 func multiplayerPlatformNotice(goos string) (string, bool) {
+	if goos == "darwin" {
+		return "Multiplayer via CrossOver is experimental. Some servers may restrict Wine clients.", true
+	}
 	if goos == "linux" {
 		return linuxMultiplayerNotice, true
 	}
@@ -91,7 +94,9 @@ func (w *Window) multiplayer() {
 	var launcher entrypoint.Status
 	rgl, source, prefix := w.rglGame, w.rglCopyFrom, w.rglWinePrefix(root)
 	w.run("Detecting multiplayer clients", func(ctx context.Context) error {
-		launcher = entrypoint.Inspect(ctx, root)
+		if runtime.GOOS != "darwin" {
+			launcher = entrypoint.Inspect(ctx, root)
+		}
 		environment, runner, compatibility, environmentError = multiplayerEnvironment(ctx, rgl, root, source, prefix)
 		if environment.GameDir == "" {
 			environment.GameDir = root
@@ -124,6 +129,156 @@ func (w *Window) showMultiplayerInline(root string, launcher entrypoint.Status, 
 }
 
 func (w *Window) multiplayerSections(root string, launcher entrypoint.Status, environment multiplayer.Environment, runner multiplayer.Runner, compatibility string, environmentError error, clients []multiplayer.Client) fyne.CanvasObject {
+	var sections []fyne.CanvasObject
+	if runtime.GOOS == "darwin" {
+		sections = append(sections, w.rglWineControls(root, environment.WinePrefix), w.multiplayerNotice(runtime.GOOS))
+		if w.readonly {
+			environmentError = fmt.Errorf("select a writable game folder")
+			runner = nil
+		}
+	} else if w.rglGame {
+		if controls := w.rglWineControls(root, environment.WinePrefix); controls != nil {
+			sections = append(sections, controls, widget.NewSeparator())
+		}
+	} else {
+		sections = append(sections, w.launcherCard(root, launcher))
+		if notice := w.multiplayerNotice(runtime.GOOS); notice != nil {
+			sections = append(sections, notice)
+		}
+	}
+	clientHeading := widget.NewRichText(&widget.TextSegment{Text: "Clients", Style: widget.RichTextStyleStrong})
+	if environmentError == nil && compatibility != "" && compatibility != "Windows" {
+		clientHeading.Segments = append(clientHeading.Segments, &widget.TextSegment{Text: " · " + compatibility, Style: widget.RichTextStyleInline})
+	}
+	sections = append(sections, clientHeading)
+	if environmentError != nil {
+		message := widget.NewLabel("Multiplayer unavailable. " + environmentError.Error())
+		message.Wrapping = fyne.TextWrapWord
+		message.Importance = widget.WarningImportance
+		sections = append(sections, message)
+	}
+	for _, client := range clients {
+		client := client
+		// The action already communicates installed vs. available; show a
+		// secondary line only for a compatibility or repair concern.
+		detail := ""
+		if client.ID == multiplayer.ClientOpenMP && client.Installed && environment.PortableOpenMP {
+			path, err := multiplayer.OpenMPClientPath(environment)
+			if err != nil || multiplayer.ValidateOpenMPClient(path) != nil || multiplayer.ValidateOpenMPSAMPInstallation(environment, client) != nil {
+				detail = "Repair to restore missing or damaged open.mp client files."
+			} else if client.Portable && multiplayer.ValidateInstaller(client.Executable) != nil {
+				detail = "Repair to restore the open.mp portable launcher."
+			}
+		}
+		if client.ID == multiplayer.ClientMTA {
+			if client.Installed {
+				if _, err := os.Stat(filepath.Join(root, "modloader.asi")); err == nil {
+					detail = "Mod Loader is paused while running"
+				}
+			}
+			if runtime.GOOS == "linux" {
+				tool := environment.CompatibilityTool
+				if tool == "" {
+					tool = compatibility
+				}
+				if warning := multiplayer.MTAProtonWarning(tool); warning != "" {
+					if detail != "" {
+						detail += "\n"
+					}
+					detail += warning
+				}
+			}
+			if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
+				if missing, err := multiplayer.MissingMTAFonts(environment); err == nil && len(missing) > 0 {
+					if detail != "" {
+						detail += "\n"
+					}
+					detail += "Install / Repair will automatically add missing fonts from SourceForge: " + strings.Join(missing, ", ")
+				}
+			}
+		}
+		supported, reason := multiplayer.LaunchSupport(client.ID, runtime.GOOS, false)
+		if !supported {
+			detail = reason
+		}
+		state, importance := "Not installed", widget.MediumImportance
+		if client.Installed {
+			state, importance = "Installed", widget.SuccessImportance
+		}
+		var actions *fyne.Container
+		if client.Installed {
+			repair := appwidget.NewButtonWithIcon("Repair", theme.ViewRefreshIcon(), func() {
+				if !w.busy && !w.promptActive {
+					w.installMultiplayer(environment, runner, client.ID)
+				}
+			})
+			remove := appwidget.NewButtonWithIcon("Uninstall", theme.DeleteIcon(), func() {
+				if !w.busy && !w.promptActive {
+					w.uninstallMultiplayer(environment, runner, client)
+				}
+			})
+			if runner == nil || !supported {
+				repair.Disable()
+			}
+			if runner == nil {
+				remove.Disable()
+			}
+			actions = container.NewHBox(repair, remove)
+		} else {
+			install := appwidget.NewButtonWithIcon("Install", theme.DownloadIcon(), func() {
+				if !w.busy && !w.promptActive {
+					w.installMultiplayer(environment, runner, client.ID)
+				}
+			})
+			install.Importance = widget.HighImportance
+			if runner == nil || !supported {
+				install.Disable()
+			}
+			actions = container.NewHBox(install)
+		}
+		if client.ID == multiplayer.ClientMTA {
+			manage := appwidget.NewButton("Manage…", func() {
+				if !w.busy && !w.promptActive {
+					w.showMTAManager(environment, runner)
+				}
+			})
+			actions = container.NewHBox(manage)
+			if client.Installed {
+				state = "Active " + client.Version
+				if client.Version == "1.7" {
+					importance = widget.WarningImportance
+				}
+			} else if client.Detail != "" {
+				state = "Choose version"
+				importance = widget.WarningImportance
+			}
+			if client.Detail != "" {
+				detail = client.Detail + "\n" + detail
+			}
+		}
+		if runtime.GOOS == "darwin" && client.Installed {
+			label := "Play"
+			if client.ID == multiplayer.ClientOpenMP {
+				label = "Servers…"
+			}
+			play := appwidget.NewButton(label, func() {
+				w.playMultiplayer(client, environment, runner)
+			})
+			play.Importance = widget.HighImportance
+			if runner == nil || !supported || (client.ID == multiplayer.ClientOpenMP && detail != "") {
+				play.Disable()
+			}
+			actions = container.NewHBox(play, actions)
+		}
+		sections = append(sections, newMultiplayerCard(client.Name, multiplayerPurpose(client.ID), state, importance, multiplayerCardIcon(client.ID), actions, detail))
+	}
+	if w.rglGame && runtime.GOOS != "darwin" {
+		sections = append(sections, w.launcherCard(root, launcher), w.rglSteamLaunch(launcher.State == entrypoint.Installed))
+	}
+	return container.NewVBox(sections...)
+}
+
+func (w *Window) launcherCard(root string, launcher entrypoint.Status) fyne.CanvasObject {
 	launcherTitle, launcherName, launcherAction := "Steam launcher", "Steam launcher", "Install"
 	if w.rglGame {
 		launcherTitle, launcherName = "Optional mode chooser", "mode chooser"
@@ -216,132 +371,7 @@ func (w *Window) multiplayerSections(root string, launcher entrypoint.Status, en
 		}
 	}
 	launcherActions := container.NewHBox(launcherButton, checkUpdates, resetChoice)
-	launcherCard := newMultiplayerCard(launcherTitle, launcherPurpose, launcherState, launcherImportance, launcherCardIcon(), launcherActions, choiceDetail)
-	var sections []fyne.CanvasObject
-	if w.rglGame {
-		if controls := w.rglWineControls(root, environment.WinePrefix); controls != nil {
-			sections = append(sections, controls, widget.NewSeparator())
-		}
-	} else {
-		sections = append(sections, launcherCard)
-		if notice := w.multiplayerNotice(runtime.GOOS); notice != nil {
-			sections = append(sections, notice)
-		}
-	}
-	clientHeading := widget.NewRichText(&widget.TextSegment{Text: "Clients", Style: widget.RichTextStyleStrong})
-	if environmentError == nil && compatibility != "" && compatibility != "Windows" {
-		clientHeading.Segments = append(clientHeading.Segments, &widget.TextSegment{Text: " · " + compatibility, Style: widget.RichTextStyleInline})
-	}
-	sections = append(sections, clientHeading)
-	if environmentError != nil {
-		message := widget.NewLabel("Client installation is unavailable: " + environmentError.Error())
-		message.Wrapping = fyne.TextWrapWord
-		message.Importance = widget.WarningImportance
-		sections = append(sections, message)
-	}
-	for _, client := range clients {
-		client := client
-		// The action already communicates installed vs. available; show a
-		// secondary line only for a compatibility or repair concern.
-		detail := ""
-		if client.ID == multiplayer.ClientOpenMP && client.Installed && environment.OpenMPProton {
-			path, err := multiplayer.OpenMPClientPath(environment)
-			if err != nil || multiplayer.ValidateOpenMPClient(path) != nil || multiplayer.ValidateOpenMPSAMPInstallation(environment, client) != nil {
-				detail = "Repair to restore missing or damaged open.mp client files."
-			} else if client.Portable && multiplayer.ValidateInstaller(client.Executable) != nil {
-				detail = "Repair to restore the open.mp portable launcher."
-			}
-		}
-		if client.ID == multiplayer.ClientMTA {
-			if client.Installed {
-				if _, err := os.Stat(filepath.Join(root, "modloader.asi")); err == nil {
-					detail = "Mod Loader is paused while running"
-				}
-			}
-			if runtime.GOOS == "linux" {
-				tool := environment.CompatibilityTool
-				if tool == "" {
-					tool = compatibility
-				}
-				if warning := multiplayer.MTAProtonWarning(tool); warning != "" {
-					if detail != "" {
-						detail += "\n"
-					}
-					detail += warning
-				}
-				if missing, err := multiplayer.MissingMTAFonts(environment); err == nil && len(missing) > 0 {
-					if detail != "" {
-						detail += "\n"
-					}
-					detail += "Install / Repair will automatically add missing fonts from SourceForge: " + strings.Join(missing, ", ")
-				}
-			}
-		}
-		supported, reason := multiplayer.LaunchSupport(client.ID, runtime.GOOS, false)
-		if !supported {
-			detail = reason
-		}
-		state, importance := "Not installed", widget.MediumImportance
-		if client.Installed {
-			state, importance = "Installed", widget.SuccessImportance
-		}
-		var actions *fyne.Container
-		if client.Installed {
-			repair := appwidget.NewButtonWithIcon("Repair", theme.ViewRefreshIcon(), func() {
-				if !w.busy && !w.promptActive {
-					w.installMultiplayer(environment, runner, client.ID)
-				}
-			})
-			remove := appwidget.NewButtonWithIcon("Uninstall", theme.DeleteIcon(), func() {
-				if !w.busy && !w.promptActive {
-					w.uninstallMultiplayer(environment, runner, client)
-				}
-			})
-			if runner == nil || !supported {
-				repair.Disable()
-			}
-			if runner == nil {
-				remove.Disable()
-			}
-			actions = container.NewHBox(repair, remove)
-		} else {
-			install := appwidget.NewButtonWithIcon("Install", theme.DownloadIcon(), func() {
-				if !w.busy && !w.promptActive {
-					w.installMultiplayer(environment, runner, client.ID)
-				}
-			})
-			install.Importance = widget.HighImportance
-			if runner == nil || !supported {
-				install.Disable()
-			}
-			actions = container.NewHBox(install)
-		}
-		if client.ID == multiplayer.ClientMTA {
-			manage := appwidget.NewButton("Manage…", func() {
-				if !w.busy && !w.promptActive {
-					w.showMTAManager(environment, runner)
-				}
-			})
-			actions = container.NewHBox(manage)
-			if client.Installed {
-				state = "Active " + client.Version
-				if client.Version == "1.7" {
-					importance = widget.WarningImportance
-				}
-			} else if client.Detail != "" {
-				state = "Choose version"
-				importance = widget.WarningImportance
-			}
-			if client.Detail != "" {
-				detail = client.Detail + "\n" + detail
-			}
-		}
-		sections = append(sections, newMultiplayerCard(client.Name, multiplayerPurpose(client.ID), state, importance, multiplayerCardIcon(client.ID), actions, detail))
-	}
-	if w.rglGame {
-		sections = append(sections, launcherCard, w.rglSteamLaunch(launcher.State == entrypoint.Installed))
-	}
-	return container.NewVBox(sections...)
+	return newMultiplayerCard(launcherTitle, launcherPurpose, launcherState, launcherImportance, launcherCardIcon(), launcherActions, choiceDetail)
 }
 
 func (w *Window) rglSteamLaunch(chooserInstalled bool) fyne.CanvasObject {
@@ -359,7 +389,7 @@ func (w *Window) rglSteamLaunch(chooserInstalled bool) fyne.CanvasObject {
 }
 
 func (w *Window) uninstallMultiplayer(environment multiplayer.Environment, runner multiplayer.Runner, client multiplayer.Client) {
-	if client.ID == multiplayer.ClientMTA && runtime.GOOS == "linux" {
+	if client.ID == multiplayer.ClientMTA && runtime.GOOS != "windows" {
 		if err := w.requireMTAEnvironment(environment); err != nil {
 			w.error(err)
 			return
@@ -376,8 +406,12 @@ func (w *Window) uninstallMultiplayer(environment multiplayer.Environment, runne
 			return
 		}
 		var result multiplayer.UninstallResult
-		w.run("Uninstalling "+client.Name, func(ctx context.Context) error {
-			if client.ID == multiplayer.ClientMTA || client.Portable {
+		run := w.runClient
+		if client.Portable {
+			run = w.run
+		}
+		run("Uninstalling "+client.Name, func(ctx context.Context) error {
+			if runtime.GOOS == "darwin" || client.ID == multiplayer.ClientMTA || client.Portable {
 				if err := platform.RequireGameClosed(); err != nil {
 					return err
 				}
@@ -403,7 +437,7 @@ func (w *Window) installMultiplayer(environment multiplayer.Environment, runner 
 		w.error(fmt.Errorf("%s", reason))
 		return
 	}
-	if id == multiplayer.ClientOpenMP && environment.OpenMPProton {
+	if id == multiplayer.ClientOpenMP && environment.PortableOpenMP {
 		w.installOpenMPPortable(environment)
 		return
 	}
@@ -436,14 +470,14 @@ func (w *Window) installMultiplayer(environment multiplayer.Environment, runner 
 		return
 	}
 	run := func(path string) {
-		if id == multiplayer.ClientMTA && runtime.GOOS == "linux" {
+		if id == multiplayer.ClientMTA && runtime.GOOS != "windows" {
 			if err := w.requireMTAEnvironment(environment); err != nil {
 				w.error(err)
 				return
 			}
 		}
-		w.run("Installing "+installer.Name, func(ctx context.Context) error {
-			if id == multiplayer.ClientMTA {
+		w.runClient("Installing "+installer.Name, func(ctx context.Context) error {
+			if runtime.GOOS == "darwin" || id == multiplayer.ClientMTA {
 				if err := platform.RequireGameClosed(); err != nil {
 					return err
 				}
@@ -467,11 +501,11 @@ func (w *Window) installMultiplayer(environment multiplayer.Environment, runner 
 		})
 	}
 	start := func(path string) {
-		if id == multiplayer.ClientMTA && runtime.GOOS == "linux" {
+		if id == multiplayer.ClientMTA && runtime.GOOS != "windows" {
 			w.showMTAInstallerGuideFor(environment, runner, func() { run(path) }, mtaRelease.Version)
 			return
 		}
-		if id == multiplayer.ClientSAMP && runtime.GOOS == "linux" {
+		if id == multiplayer.ClientSAMP && runtime.GOOS != "windows" {
 			w.showSAMPInstallerGuide(environment, func() { run(path) })
 			return
 		}
@@ -539,10 +573,10 @@ func (w *Window) installMultiplayer(environment multiplayer.Environment, runner 
 
 func (w *Window) installOpenMPPortable(environment multiplayer.Environment) {
 	if environment.LocalAppData == "" {
-		w.error(fmt.Errorf("the GTA Proton prefix is unavailable"))
+		w.error(fmt.Errorf("the GTA Wine prefix is unavailable"))
 		return
 	}
-	w.run("Installing open.mp for Proton", func(ctx context.Context) error {
+	w.run("Installing portable open.mp", func(ctx context.Context) error {
 		work, err := os.MkdirTemp("", "gtasa-openmp-*")
 		if err != nil {
 			return err
@@ -577,6 +611,9 @@ func (w *Window) showSAMPInstallerGuide(environment multiplayer.Environment, sta
 		path.TextStyle.Monospace = true
 		path.Selectable = true
 		steps := widget.NewLabel("Use this path if the installer asks where to install SA-MP.")
+		if runtime.GOOS == "darwin" {
+			steps.SetText("Use this path in the SA-MP installer. Downgrader will hide until you close the installer.")
+		}
 		steps.Wrapping = fyne.TextWrapWord
 		body := container.NewVBox(pathHeading, path, steps)
 		height := float32(220)

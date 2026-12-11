@@ -30,7 +30,9 @@ import (
 	"github.com/xxanqw/gtasa-open-downgrader/internal/download"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/game"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/jobs"
+	"github.com/xxanqw/gtasa-open-downgrader/internal/launcherapp"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/mods"
+	"github.com/xxanqw/gtasa-open-downgrader/internal/openmpbrowser"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/patch"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/platform"
 	appwidget "github.com/xxanqw/gtasa-open-downgrader/internal/uiwidget"
@@ -99,6 +101,7 @@ type Window struct {
 	hubNav                                          map[string]*appwidget.Button
 	hubPages                                        map[string]fyne.CanvasObject
 	hubContent, multiplayerBody                     *fyne.Container
+	servers                                         *openmpbrowser.Browser
 	multiplayerControls                             map[*appwidget.Button]bool
 	mtaNightlyUnavailable                           bool
 	footer, footerActions                           *fyne.Container
@@ -221,6 +224,7 @@ func newWindow(a fyne.App, journal *applog.Journal) *Window {
 	w.path.SetPlaceHolder("Select your GTA San Andreas directory")
 	w.path.SetText(a.Preferences().String("game-path"))
 	w.path.OnChanged = func(path string) {
+		w.servers.Close()
 		if w.scanPath != "" && filepath.Clean(path) != w.scanPath {
 			w.lastDowngradeOutcome = ""
 		}
@@ -409,6 +413,7 @@ func (w *Window) close() {
 		}
 	}
 	w.closing = true
+	w.servers.Close()
 	w.prompts = nil
 	if w.activePrompt != nil {
 		w.activePrompt()
@@ -527,6 +532,7 @@ func (w *Window) runOperation(title string, work func(context.Context) error, do
 	if w.busy || w.closing {
 		return
 	}
+	w.servers.Close()
 	if !passiveOperation(title) {
 		w.operationOutcome = ""
 	}
@@ -987,7 +993,7 @@ func (w *Window) playRGLGame() {
 		source = root
 	}
 	w.run("Starting GTA San Andreas", func(ctx context.Context) error {
-		return platform.StartRGLGame(ctx, root, source, prefix)
+		return platform.StartRGLGame(ctx, root, source, prefix, launcherapp.RecoverMultiplayer)
 	}, nil)
 }
 
@@ -1029,6 +1035,11 @@ func (w *Window) reviewAndApply(root, dir, destination string) {
 		proceed := func() {
 			w.lastDowngradeOutcome = ""
 			w.run(operation, func(ctx context.Context) error {
+				if runtime.GOOS == "darwin" {
+					if err := platform.RequireGameClosed(); err != nil {
+						return err
+					}
+				}
 				m, e := game.Load(filepath.Join(dir, "manifest.json"))
 				if e != nil {
 					return e

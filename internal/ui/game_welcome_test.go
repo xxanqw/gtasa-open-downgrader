@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"runtime"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -82,7 +83,7 @@ func TestGameWelcomeOffersPatchesBeforeRescanningWithoutManifest(t *testing.T) {
 	}
 }
 
-func TestRockstarInstallationOffersCopyAndVerifiedCopyOffersPlay(t *testing.T) {
+func TestRockstarInstallationOffersCopyAndRespectsLaunchSupport(t *testing.T) {
 	w := newTestWindow(t)
 	verifiedTestGame(t, w)
 	w.rglGame, w.rglNeedsCopy, w.rglPatchSupport = true, true, true
@@ -94,8 +95,16 @@ func TestRockstarInstallationOffersCopyAndVerifiedCopyOffersPlay(t *testing.T) {
 	w.rglNeedsCopy = false
 	w.readonly = false
 	w.refreshEnabled()
-	if !w.playRGL.Visible() || w.playRGL.Disabled() || w.rockstarHome.createCopy.Visible() || !w.downgradeComplete() {
-		t.Fatal("verified Rockstar copy did not offer play")
+	if !w.playRGL.Visible() || w.playRGL.Disabled() ||
+		w.rockstarHome.createCopy.Visible() || !w.downgradeComplete() {
+		t.Fatal("verified Rockstar copy should be ready to launch")
+	}
+	shortcut := w.rockstarHome.crossOverLauncher
+	if runtime.GOOS == "darwin" && (shortcut == nil || !shortcut.Visible() || shortcut.Disabled()) {
+		t.Fatal("verified Rockstar copy should offer a CrossOver shortcut on macOS")
+	}
+	if runtime.GOOS != "darwin" && shortcut != nil {
+		t.Fatal("CrossOver shortcut should only be available on macOS")
 	}
 }
 

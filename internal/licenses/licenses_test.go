@@ -45,7 +45,7 @@ func TestNoticeBundleAndMPLSourceIntegrity(t *testing.T) {
 			t.Fatalf("incomplete/modified notice %s", record.Title)
 		}
 	}
-	for _, target := range []string{"linux", "windows", "launcher"} {
+	for _, target := range []string{"linux", "windows", "launcher", "macos-intel", "macos-apple-silicon"} {
 		modules := manifest.Targets[target]
 		if len(modules) == 0 {
 			t.Fatalf("missing %s production modules", target)

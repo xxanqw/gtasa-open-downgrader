@@ -8,7 +8,18 @@ system=$(go env GOOS)
 version=${VERSION:-v0.3.3}
 launcher_version=${LAUNCHER_VERSION:-$(tr -d '\r\n' < internal/launcherversion/VERSION)}
 if [[ ! "$launcher_version" =~ ^[1-9][0-9]{0,19}$ ]]; then echo 'Invalid launcher version; use a positive release number.' >&2; exit 2; fi
-if [[ $(go env GOARCH) != amd64 ]]; then echo 'Bundled xdelta3 requires amd64.' >&2; exit 1; fi
+case "$system" in
+  darwin)
+    if [[ $(go env GOHOSTOS) != darwin ]]; then
+      echo 'To build the Universal 2 app, run this script on macOS with the Apple command-line tools.' >&2
+      exit 1
+    fi
+    ;;
+  linux|windows)
+    if [[ $(go env GOARCH) != amd64 ]]; then echo 'Bundled xdelta3 requires amd64.' >&2; exit 1; fi
+    ;;
+  *) echo "Unsupported build target: $system" >&2; exit 1 ;;
+esac
 name="gtasa-open-downgrader-$system"
 tags=release
 if [[ "$variant" == offline ]]; then
@@ -18,6 +29,9 @@ if [[ "$variant" == offline ]]; then
   name+=-offline
 fi
 flags="-s -w -X github.com/xxanqw/gtasa-open-downgrader/internal/updater.Version=$version"
+if [[ "$system" == darwin ]]; then
+  exec bash scripts/package-macos.sh "$name" "$version" "$tags" "$flags"
+fi
 if [[ "$system" == windows ]]; then
   name+=.exe
   flags+=' -H=windowsgui'

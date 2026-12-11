@@ -154,7 +154,7 @@ func TestRockstarGameUsesCopyActionsAndLocalRecovery(t *testing.T) {
 	w.refreshEnabled()
 	if !w.playRGL.Visible() || !w.hubNav[hubMods].Visible() || !w.hubNav[hubMultiplayer].Visible() ||
 		w.hubNav[hubRecovery].Visible() || w.rglAdvanced.Visible() || w.fileResults.Visible() {
-		t.Fatal("verified copy should show Play, Mods and Multiplayer")
+		t.Fatal("verified copy should show platform-appropriate controls")
 	}
 	if !home.root.Visible() || w.rglWineSummary.Visible() || w.gameHeader.Visible() {
 		t.Fatal("ready copy should open in the launcher with management controls collapsed")
@@ -210,13 +210,19 @@ func TestRockstarMultiplayerPutsWineFirst(t *testing.T) {
 	if runtime.GOOS == "linux" && (findButton(sections[0], "Choose prefix…") == nil || findButton(sections[len(sections)-1], "Steam launch options") == nil) {
 		t.Fatal("Wine prefix and optional Steam controls are out of order")
 	}
-	steam := sections[len(sections)-1].(*fyne.Container)
-	if title := steam.Objects[0].(*widget.Label).Text; title != "Launch through Steam" {
-		t.Fatalf("unexpected launch section %q", title)
-	}
-	card := sections[len(sections)-2]
-	if findButton(card, "Reset choice") == nil || findButton(card, "Check updates") == nil {
-		t.Fatal("mode chooser controls did not remain available")
+	if runtime.GOOS == "darwin" {
+		if findButton(sections[0], "Choose bottle…") == nil || findButton(w.multiplayerBody, "Reset choice") != nil {
+			t.Fatal("expected CrossOver controls without a Steam mode chooser")
+		}
+	} else {
+		steam := sections[len(sections)-1].(*fyne.Container)
+		if title := steam.Objects[0].(*widget.Label).Text; title != "Launch through Steam" {
+			t.Fatalf("unexpected launch section %q", title)
+		}
+		card := sections[len(sections)-2]
+		if findButton(card, "Reset choice") == nil || findButton(card, "Check updates") == nil {
+			t.Fatal("mode chooser controls did not remain available")
+		}
 	}
 	captureUX(t, w, "rockstar-multiplayer")
 	w.window.Resize(fyne.NewSize(940, 720))

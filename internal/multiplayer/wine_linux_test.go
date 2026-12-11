@@ -35,7 +35,7 @@ func TestRGLWineEnvironmentUsesSelectedPrefixAndDrive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if name != "Wine" || env.WinePrefix != selected || env.WindowsGameDir != `N:\Modded GTA` || env.OpenMPProton {
+	if name != "Wine" || env.WinePrefix != selected || env.WindowsGameDir != `N:\Modded GTA` || env.PortableOpenMP {
 		t.Fatalf("unexpected environment: %+v (%s)", env, name)
 	}
 	if want := filepath.Join(selected, "drive_c", "users", "wine-user", "AppData", "Local"); env.LocalAppData != want {

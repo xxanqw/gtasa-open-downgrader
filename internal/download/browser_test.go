@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/xxanqw/gtasa-open-downgrader/internal/fsutil"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/testutil"
 )
 
@@ -126,5 +128,113 @@ func TestBrowserArchiveRejectsSymlink(t *testing.T) {
 	files, err := watch.files()
 	if err != nil || len(files) != 0 {
 		t.Fatalf("watched symlink: %v,%v", files, err)
+	}
+}
+
+func TestWatchSafariUnpackedZIP(t *testing.T) {
+	directory := t.TempDir()
+	const name = "Framerate_Vigilante"
+	const settings = "GTA SA/FramerateVigilante/FramerateVigilante.ini"
+	testutil.Write(t, directory, name+"/"+settings, "old download")
+	folder := name + " 2"
+	testutil.Write(t, directory, folder+"/"+settings, "old duplicate")
+	watch, err := watchDownloads(directory, name+".zip", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(directory, folder), filepath.Join(directory, "previous copy")); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Write(t, directory, folder+"/"+settings, "new settings")
+	testutil.Write(t, directory, folder+"/.DS_Store", "Finder metadata")
+	partial := testutil.Write(t, directory, folder+".zip.download", "downloading")
+	destination := filepath.Join(t.TempDir(), "staged.zip")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	result := make(chan error, 1)
+	go func() { result <- watch.Wait(ctx, destination, "", nil) }()
+	select {
+	case err := <-result:
+		t.Fatalf("accepted an old or partial download: %v", err)
+	case <-time.After(2500 * time.Millisecond):
+	}
+	if err := os.Remove(partial); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-result; err != nil {
+		t.Fatal(err)
+	}
+	extracted := t.TempDir()
+	if err := fsutil.Extract(ctx, destination, extracted, "zip", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := testutil.Read(t, extracted, settings); got != "new settings" {
+		t.Fatalf("unexpected staged settings %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(extracted, ".DS_Store")); !os.IsNotExist(err) {
+		t.Fatalf("staged Finder metadata: %v", err)
+	}
+	if got := testutil.Read(t, directory, folder+"/"+settings); got != "new settings" {
+		t.Fatal("unpacked download was changed")
+	}
+}
+
+func TestWatchSafariFolderStillRequiresOriginalZIPForChecksum(t *testing.T) {
+	archive, checksum := browserFixture(t)
+	directory := t.TempDir()
+	watch, err := watchDownloads(directory, "package.zip", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.Write(t, directory, "package/official/readme.txt", "reviewed package")
+	destination := filepath.Join(t.TempDir(), "staged.zip")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	results := make(chan error, 1)
+	messages := make(chan string, 8)
+	go func() {
+		results <- watch.Wait(ctx, destination, checksum, func(message string) { messages <- message })
+	}()
+	select {
+	case message := <-messages:
+		if !strings.Contains(message, "original ZIP") {
+			t.Fatalf("unexpected message: %s", message)
+		}
+	case err := <-results:
+		t.Fatalf("watch finished without original archive: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	testutil.Write(t, directory, "package.zip", string(archive))
+	if err := <-results; err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(destination); err != nil || string(got) != string(archive) {
+		t.Fatalf("staged archive differs from verified original: %v", err)
+	}
+}
+
+func TestUnpackedBrowserFolderRejectsChangesAndLinks(t *testing.T) {
+	root := t.TempDir()
+	testutil.Write(t, root, "subdir/mod.ini", "original")
+	ctx := context.Background()
+	files, err := readBrowserFolder(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.Write(t, root, "subdir/mod.ini", "changed")
+	destination := filepath.Join(t.TempDir(), "staged.zip")
+	if err := copyBrowserFolder(ctx, root, destination, files); !errors.Is(err, errBrowserFolderChanged) {
+		t.Fatalf("changed folder accepted: %v", err)
+	}
+	if _, err := os.Stat(destination); !os.IsNotExist(err) {
+		t.Fatalf("committed incomplete destination: %v", err)
+	}
+	external := testutil.Write(t, t.TempDir(), "outside.ini", "not part of the mod")
+	if err := os.Symlink(external, filepath.Join(root, "symlink.ini")); err != nil {
+		t.Skip("symlinks unavailable", err)
+	}
+	if _, err := readBrowserFolder(ctx, root); err == nil {
+		t.Fatal("unpacked folder with symlink was accepted")
 	}
 }

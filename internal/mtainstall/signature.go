@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"runtime"
 
 	"github.com/sassoftware/relic/v8/lib/authenticode"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/fsutil"
@@ -78,7 +80,21 @@ func verifySignature(file *os.File, size int64) (string, error) {
 			len(subject.Country) != 1 || subject.Country[0] != "AR" {
 			continue
 		}
-		if err := signature.VerifyChain(nil, nil, x509.ExtKeyUsageCodeSigning); err != nil {
+		var roots *x509.CertPool
+		if runtime.GOOS == "darwin" {
+			// Go's default macOS verifier applies an SSL policy even to
+			// Authenticode timestamps. Use the built-in system anchors with
+			// Go's verifier so both chains are checked for their actual EKUs.
+			pem, err := exec.Command("/usr/bin/security", "find-certificate", "-a", "-p", "/System/Library/Keychains/SystemRootCertificates.keychain").Output()
+			if err != nil {
+				return "", fmt.Errorf("read macOS system roots: %w", err)
+			}
+			roots = x509.NewCertPool()
+			if !roots.AppendCertsFromPEM(pem) {
+				return "", fmt.Errorf("no macOS system roots available for MTA signature verification")
+			}
+		}
+		if err := signature.VerifyChain(roots, nil, x509.ExtKeyUsageCodeSigning); err != nil {
 			return "", fmt.Errorf("MTA signing certificate chain: %w", err)
 		}
 		return hex.EncodeToString(signature.Indirect.MessageDigest.Digest), nil

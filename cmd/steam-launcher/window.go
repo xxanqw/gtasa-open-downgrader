@@ -16,6 +16,7 @@ import (
 	"github.com/xxanqw/gtasa-open-downgrader/internal/launcherprefs"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/launcherversion"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/multiplayer"
+	"github.com/xxanqw/gtasa-open-downgrader/internal/openmpbrowser"
 	appwidget "github.com/xxanqw/gtasa-open-downgrader/internal/uiwidget"
 )
 
@@ -38,7 +39,7 @@ type launcherWindow struct {
 	closed           bool
 	checkingUpdates  bool
 	updateCancel     context.CancelFunc
-	browser          *serverBrowser
+	browser          *openmpbrowser.Browser
 	dispatch         func(func())
 	cards            []*appwidget.ActionCard
 	grid             *fyne.Container
@@ -177,7 +178,7 @@ func newLauncherWindow(a fyne.App, w fyne.Window, gameDir, hostOS string, underP
 			ui.updateCancel()
 		}
 		if ui.browser != nil {
-			ui.browser.close()
+			ui.browser.Close()
 		}
 	})
 	w.CenterOnScreen()
@@ -301,7 +302,7 @@ func (ui *launcherWindow) requestClose() {
 		return
 	}
 	if ui.browser != nil {
-		ui.browser.close()
+		ui.browser.Close()
 	}
 	appwidget.DismissModals(ui.window)
 	ui.window.SetCloseIntercept(nil)
@@ -355,7 +356,7 @@ func (ui *launcherWindow) launch(run func(context.Context) error) {
 		return
 	}
 	if ui.browser != nil {
-		ui.browser.close()
+		ui.browser.Close()
 	}
 	ui.setBusy(true)
 	ui.status.SetText("Starting | waiting for GTA and safe restoration")
@@ -376,11 +377,12 @@ func (ui *launcherWindow) showServers() {
 	if ui.busy || appwidget.ModalOpen(ui.window) {
 		return
 	}
-	if ui.browser != nil && !ui.browser.closed {
+	if ui.browser.Open() {
 		return
 	}
-	ui.browser = newServerBrowser(ui)
-	ui.browser.show()
+	ui.browser = openmpbrowser.Show(ui.app, ui.gameDir, func() bool { return ui.busy || ui.closed }, func(connection multiplayer.OpenMPConnection) {
+		ui.launch(func(ctx context.Context) error { return ui.actions.openMP(ctx, connection) })
+	})
 }
 func launcherArtwork(name string, data []byte) *canvas.Image {
 	image := canvas.NewImageFromResource(fyne.NewStaticResource(name, data))
@@ -427,11 +429,4 @@ func detailLabel(text string) *widget.Label {
 	label.Selectable = true
 	label.Wrapping = fyne.TextWrapWord
 	return label
-}
-
-// Inputs use a scoped high-contrast focus color without recoloring action buttons.
-type launcherInputTheme = appwidget.InputTheme
-
-func launcherInput(object fyne.CanvasObject) fyne.CanvasObject {
-	return container.NewThemeOverride(object, launcherInputTheme{Theme: fyne.CurrentApp().Settings().Theme()})
 }

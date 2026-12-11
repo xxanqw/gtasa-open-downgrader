@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"runtime"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
@@ -84,6 +86,11 @@ func (w *Window) buildRecoveryPage() fyne.CanvasObject {
 	deleteBackups.Importance = widget.DangerImportance
 	clearData.Importance = widget.DangerImportance
 	w.recoveryActions = []fyne.Disableable{restore, deleteBackups, clearData}
+	saves := utilityRow("Saves, settings & gallery", "Permanently delete user data. Back it up first.", clearData)
+	if runtime.GOOS == "darwin" {
+		w.recoveryActions = w.recoveryActions[:2]
+		saves = utilityRow("Saves, settings & gallery", "Automatic user-data cleanup is available for Windows and Linux installations.")
+	}
 	w.legacyRussianSection, w.legacyRussianRemove = w.retiredTranslationSection()
 	w.legacyRussianSection.Hide()
 	return w.hubPage(
@@ -91,7 +98,7 @@ func (w *Window) buildRecoveryPage() fyne.CanvasObject {
 		utilitySection("Restore game files", w.hubBackups, utilityRow("Original files", "Restore pre-downgrade files. Installed mods remain.", restore)),
 		utilitySection("Permanent deletion",
 			utilityRow("Downgrade backups", "Delete downgrade originals. Keep mod-removal backups.", deleteBackups),
-			utilityRow("Saves, settings & gallery", "Permanently delete user data. Back it up first.", clearData)),
+			saves),
 		w.legacyRussianSection,
 	)
 }

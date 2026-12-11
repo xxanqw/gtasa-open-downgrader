@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -80,7 +81,11 @@ func (uiTestRunner) Prepare(context.Context, multiplayer.ClientID, multiplayer.E
 func (uiTestRunner) Run(context.Context, string, ...string) error { return nil }
 
 func TestCancelMultiplayerRemovalKeepsCards(t *testing.T) {
-	for _, action := range []string{"Remove & restore", "Uninstall"} {
+	actions := []string{"Uninstall"}
+	if runtime.GOOS != "darwin" {
+		actions = append(actions, "Remove & restore")
+	}
+	for _, action := range actions {
 		t.Run(action, func(t *testing.T) {
 			w := newTestWindow(t)
 			root := verifiedTestGame(t, w)
@@ -194,11 +199,20 @@ func TestRecoveryActionsUseExplicitConfirmations(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "gta_sa.exe"), []byte("test fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for action, label := range map[string]string{
-		"Restore downgrade backups":         "Restore original files",
-		"Delete downgrade backups":          "Delete downgrade backups",
-		"Clear saves, settings and gallery": "Delete user data permanently",
-	} {
+	actions := map[string]string{
+		"Restore downgrade backups": "Restore original files",
+		"Delete downgrade backups":  "Delete downgrade backups",
+	}
+	const clearData = "Clear saves, settings and gallery"
+	if runtime.GOOS == "darwin" {
+		w.runHubTool(clearData)
+		if w.busy || w.promptActive {
+			t.Fatal("macOS unexpectedly offered to delete user data")
+		}
+	} else {
+		actions[clearData] = "Delete user data permanently"
+	}
+	for action, label := range actions {
 		w.runHubTool(action)
 		if !w.promptActive {
 			t.Fatalf("%s did not request confirmation", action)

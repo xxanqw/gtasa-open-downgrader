@@ -63,6 +63,15 @@ func TestUtilityPagesKeepActionsCompact(t *testing.T) {
 	}
 	w.showHub(hubRecovery)
 	button := findButton(w.hubPages[hubRecovery], "Delete user data…")
+	if runtime.GOOS == "darwin" {
+		if button != nil {
+			t.Fatal("user-data deletion is unavailable on macOS")
+		}
+		return
+	}
+	if button == nil {
+		t.Fatal("user-data deletion action is missing")
+	}
 	button.OnTapped()
 	if !appwidget.ModalOpen(w.window) || !w.promptActive || findButton(w.window.Canvas().Overlays().Top(), "Delete user data permanently") == nil {
 		t.Fatal("deletion bypasses confirmation")

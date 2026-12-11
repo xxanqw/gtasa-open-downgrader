@@ -18,9 +18,11 @@ import io
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'internal/licenses'
-TARGETS = [('linux', 'linux', 'release', './cmd/downgrader'),
-           ('windows', 'windows', 'release', './cmd/downgrader'),
-           ('launcher', 'windows', 'release,launcher', './cmd/steam-launcher')]
+TARGETS = [('linux', 'linux', 'amd64', 'release', './cmd/downgrader'),
+           ('windows', 'windows', 'amd64', 'release', './cmd/downgrader'),
+           ('launcher', 'windows', 'amd64', 'release,launcher', './cmd/steam-launcher'),
+           ('macos-intel', 'darwin', 'amd64', 'release', './cmd/downgrader'),
+           ('macos-apple-silicon', 'darwin', 'arm64', 'release', './cmd/downgrader')]
 NESTED = {
     'fyne.io/fyne/v2': ['theme/font/LICENSE.txt', 'theme/font/LICENSE_Inter.txt',
                       'theme/font/LICENSE_DejaVu-Powerline.txt', 'theme/font/LICENSE_EmojiOneColor.txt'],
@@ -56,8 +58,8 @@ def digest(data):
 
 def graph():
     modules, targets = {}, {}
-    for name, system, tags, command in TARGETS:
-        env = dict(os.environ, GOOS=system, GOARCH='amd64', CGO_ENABLED='1')
+    for name, system, arch, tags, command in TARGETS:
+        env = dict(os.environ, GOOS=system, GOARCH=arch, CGO_ENABLED='1')
         raw = subprocess.check_output(['go', 'list', '-deps', '-json', '-tags', tags, command], cwd=ROOT, env=env, text=True)
         used = set()
         for package in json_stream(raw):

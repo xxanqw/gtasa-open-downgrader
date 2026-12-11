@@ -1,4 +1,4 @@
-// Package mtafonts prepares MTA's Linux font prerequisites. Only the downgrader
+// Package mtafonts prepares MTA's Wine font prerequisites. Only the downgrader
 // imports this package; the Steam launcher does not prepare or download fonts.
 package mtafonts
 
@@ -45,7 +45,7 @@ var packages = []fontPackage{
 // extrac32.exe (MSZIP/LZX), not system Wine, a downloaded installer or a new tool.
 func Ensure(ctx context.Context, client *http.Client, cache string, environment multiplayer.Environment, runner multiplayer.Runner, guard func() error, progress Progress) error {
 	if guard == nil || runner == nil {
-		return fmt.Errorf("automatic MTA fonts require the selected Proton runner and a closed-game guard")
+		return fmt.Errorf("automatic MTA fonts require the selected Wine runner and a closed-game guard")
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -290,7 +290,7 @@ func prefixExtractor(environment multiplayer.Environment) (string, error) {
 			return path, nil
 		}
 	}
-	return "", fmt.Errorf("selected Proton prefix is missing its built-in extrac32.exe; repair the Proton runtime")
+	return "", fmt.Errorf("selected Wine prefix is missing its built-in extrac32.exe; repair the Wine runtime")
 }
 func extractedDirectory(root, name string) (string, error) {
 	entries, err := os.ReadDir(root)
@@ -307,7 +307,7 @@ func extractedDirectory(root, name string) (string, error) {
 		}
 	}
 	if result == "" {
-		return "", fmt.Errorf("selected Proton prefix is missing %s", name)
+		return "", fmt.Errorf("selected Wine prefix is missing %s", name)
 	}
 	return result, nil
 }

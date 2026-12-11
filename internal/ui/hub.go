@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -308,6 +309,8 @@ func (w *Window) refreshHub() {
 		w.hubReadiness.SetText("Install the v2.1 bundle with Rockstar patches to create a copy.")
 	case w.rglNeedsCopy:
 		w.hubReadiness.SetText("This Rockstar release could not be verified. Open Manage install to check the files.")
+	case w.rglGame && w.downgradeComplete() && runtime.GOOS == "darwin":
+		w.hubReadiness.SetText("v1.0 US verified. Play with CrossOver or save a launcher for this copy.")
 	case w.rglGame && w.downgradeComplete():
 		w.hubReadiness.SetText("v1.0 US verified. This copy is ready to play.")
 	case w.rglGame && w.patchDir == "":

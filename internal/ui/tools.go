@@ -25,6 +25,9 @@ func toolNeedsDowngrade(name string) bool {
 }
 
 func (w *Window) gameToolAvailable(name string) bool {
+	if name == "Clear saves, settings and gallery" && runtime.GOOS == "darwin" {
+		return false
+	}
 	if !w.rglGame {
 		return true
 	}
@@ -99,6 +102,9 @@ func (w *Window) buildToolsPage() fyne.CanvasObject {
 			utilityRow("Mod archive", "Install a matching official ZIP or 7z package from your computer.", buttons["Import mod archive (ZIP / 7z)"])),
 	}
 	var system []fyne.CanvasObject
+	if runtime.GOOS == "darwin" {
+		system = append(system, utilityRow("macOS support", "Scan and downgrade classic PC game files. Launch the Rockstar copy in CrossOver. Mods and the 4GB flag target the Windows game. SA-MP, open.mp and MTA use CrossOver. Multiplayer support is experimental."))
+	}
 	if button := buttons["Steam / Proton launch options"]; button != nil {
 		w.steamTool = utilityRow("Steam / Proton", "Copy the launch options needed by the game's ASI loader.", button)
 		system = append(system, w.steamTool)
@@ -208,10 +214,12 @@ func (w *Window) toolActions() []toolAction {
 						return
 					}
 					w.run("Restoring backups", func(ctx context.Context) error {
-						if rgl {
+						if rgl || runtime.GOOS == "darwin" {
 							if err := platform.RequireGameClosed(); err != nil {
 								return err
 							}
+						}
+						if rgl {
 							if !patch.HasRestoreBackups(ctx, root) {
 								return fmt.Errorf("usable game backups are no longer available in %s", root)
 							}
@@ -281,7 +289,7 @@ func (w *Window) toolActions() []toolAction {
 				runGame("Creating shortcut", func(ctx context.Context) error { return platform.Shortcut(ctx, root) })
 			}),
 		)
-	} else {
+	} else if runtime.GOOS == "linux" {
 		actions = append(actions, action("Steam / Proton launch options", w.launchOptions))
 	}
 	return actions

@@ -1,7 +1,10 @@
+//go:build linux || darwin
+
 package platform
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -9,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
-
-	"github.com/xxanqw/gtasa-open-downgrader/internal/winedrive"
 )
 
 // RGLGameDirs finds registered classic San Andreas installations in Wine prefixes.
@@ -26,48 +27,22 @@ func RGLGameDirs() []string {
 	return dirs
 }
 
-func rglWinePrefixes() []string {
-	raw := []string{os.Getenv("WINEPREFIX")}
-	if home, err := os.UserHomeDir(); err == nil {
-		raw = append(raw, filepath.Join(home, ".wine"))
-		data := os.Getenv("XDG_DATA_HOME")
-		if !filepath.IsAbs(data) {
-			data = filepath.Join(home, ".local", "share")
-		}
-		for _, root := range []string{
-			filepath.Join(data, "bottles", "bottles"),
-			filepath.Join(home, ".var", "app", bottlesAppID, "data", "bottles", "bottles"),
-		} {
-			bottles, _ := os.ReadDir(root)
-			for _, bottle := range bottles {
-				raw = append(raw, filepath.Join(root, bottle.Name()))
-			}
+// ValidateWinePrefix returns the canonical path of an initialized prefix.
+func ValidateWinePrefix(path string) (string, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	prefix, err := filepath.EvalSymlinks(absolute)
+	if err == nil {
+		drive, driveErr := os.Stat(filepath.Join(prefix, "drive_c"))
+		devices, devicesErr := os.Stat(filepath.Join(prefix, "dosdevices"))
+		registry, registryErr := os.Stat(filepath.Join(prefix, "system.reg"))
+		if driveErr == nil && drive.IsDir() && devicesErr == nil && devices.IsDir() && registryErr == nil && registry.Mode().IsRegular() {
+			return prefix, nil
 		}
 	}
-	var prefixes []string
-	for _, candidate := range raw {
-		if candidate == "" {
-			continue
-		}
-		if prefix, err := ValidateWinePrefix(candidate); err == nil && !slices.Contains(prefixes, prefix) {
-			prefixes = append(prefixes, prefix)
-		}
-	}
-	return prefixes
-}
-
-func rglWinePrefixFor(source string) string {
-	if !isRGLInstallDir(source) {
-		return ""
-	}
-	for _, prefix := range rglWinePrefixes() {
-		for _, dir := range rglWineGameDirs(prefix) {
-			if winedrive.SameDirectory(dir, source) {
-				return prefix
-			}
-		}
-	}
-	return ""
+	return "", fmt.Errorf("%s is not an initialized Wine prefix. Choose the folder containing drive_c, dosdevices and system.reg", path)
 }
 
 func rglWineGameDirs(prefix string) []string {

@@ -8,6 +8,7 @@ import (
 
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/download"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/mods"
+	"github.com/xxanqw/gtasa-open-downgrader/internal/testutil"
 	appwidget "github.com/xxanqw/gtasa-open-downgrader/internal/uiwidget"
 )
 
@@ -98,6 +100,38 @@ func TestBrowserQueueAcceptsOutOfOrderDownloads(t *testing.T) {
 		if err != nil || !bytes.Equal(data, archive) {
 			t.Fatalf("wrong archive %s: %v", entry.filename, err)
 		}
+	}
+}
+
+func TestBrowserQueueInstallsSafariUnpackedFramerateZIP(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Safari download handling is enabled on macOS")
+	}
+	dir := t.TempDir()
+	request := mods.BrowserArchive{Name: mods.Framerate, URL: "https://sharemods.com/a/Framerate_Vigilante.zip.html"}
+	entries, err := browserQueueEntries([]mods.BrowserArchive{request}, t.TempDir(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := entries[0]
+	entry.watcher, err = download.WatchDownloads(dir, entry.filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const settings = "FramerateVigilante/FramerateVigilante.ini"
+	testutil.Write(t, dir, "Framerate_Vigilante/GTA SA/"+settings, "san andreas settings")
+	testutil.Write(t, dir, "Framerate_Vigilante/GTA VC/"+settings, "vice city settings")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := waitQueueArchive(ctx, entry, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	game := t.TempDir()
+	if err := mods.Extract(ctx, game, mods.Framerate, entry.destination, "zip"); err != nil {
+		t.Fatal(err)
+	}
+	if got := testutil.Read(t, game, "modloader/"+settings); got != "san andreas settings" {
+		t.Fatalf("installed incorrect settings: %q", got)
 	}
 }
 
