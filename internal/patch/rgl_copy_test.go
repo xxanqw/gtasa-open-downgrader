@@ -49,7 +49,11 @@ func TestRGLCopyPublishesDowngradeWithoutChangingSource(t *testing.T) {
 			t.Fatalf("Rockstar distribution files copied: %s (%v)", rel, err)
 		}
 	}
-	if got, err := patch.RGLCopySource(destination); err != nil || got != root {
+	resolvedSource, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := patch.RGLCopySource(destination); err != nil || got != resolvedSource {
 		t.Fatalf("recorded source: %q, %v", got, err)
 	}
 	if err := engine.ApplyToRGLCopy(ctx, root, destination, assets, manifest, nil); err == nil {

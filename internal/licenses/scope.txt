@@ -26,6 +26,9 @@ https://github.com/AppImage/type2-runtime/blob/20251108/scripts/common/install-d
 Download AppImage-runtime-source.tar.gz from the same GitHub release as the AppImage. It contains the runtime source, libfuse with the mount.c.diff patch applied, the other bundled library sources, and instructions to rebuild and replace the runtime using Alpine's musl toolchain.
 liblzma is copied separately when packaging the AppImage; the reviewed host version uses 0BSD. Host graphics libraries and drivers are not part of the bare application binaries.
 
+The macOS bundle includes an xdelta3 helper built from the same pinned Apache-2.0 source as the Linux helper. It links liblzma statically from XZ Utils 5.8.5 (0BSD, copyright The XZ Utils authors and contributors). scripts/package-macos.sh records and verifies both source archive hashes.
+https://tukaani.org/xz/
+
 PROVENANCE ITEMS NOT RESOLVED BY THESE NOTICES
 
 xdelta3: Copyright 2016 Joshua MacDonald. The embedded Linux xdelta3 3.1.1 is built from unmodified Apache-2.0 release3_1_apl source at commit 7508fd2a823443b1f0173ca361620f21d62a7d37, using scripts/build-xdelta.sh and its pinned Ubuntu 22.04 image (glibc 2.35). The script verifies source archive SHA-256 e5aa66a79eab43e85597f54a15dce699488a301535afd264e30432cc076ad218. Original v3.1.0 was GPL-licensed; a 3.1.0 version string alone does not establish which grant applies. Exact Windows binary source/build provenance remains to be established before redistribution compliance can be certified.

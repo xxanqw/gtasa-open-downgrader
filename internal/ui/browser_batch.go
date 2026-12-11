@@ -384,7 +384,7 @@ func waitQueueArchive(ctx context.Context, entry *browserQueueEntry, notify func
 }
 
 func (w *Window) browserQueueBody(pending []*browserQueueEntry, importArchive func(int)) *container.Scroll {
-	body := container.NewVBox(promptText("Open the pages below and finish each ShareMods download. You can download in any order; installation starts automatically when every archive is ready. Shared archives are listed once. Cancel stops waiting, not browser downloads."))
+	body := container.NewVBox(promptText("Open the pages below and finish each ShareMods download. You can download in any order. Installation starts when all required packages are ready." + safariDownloadHint()))
 	for index, entry := range pending {
 		index, entry := index, entry
 		open := appwidget.NewButton("Open page", func() {

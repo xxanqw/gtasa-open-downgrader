@@ -53,6 +53,7 @@
   },
   "liblzma-COPYING-0BSD.txt": {
     "reviewed_host_path": "/usr/share/doc/xz/COPYING.0BSD",
+    "url": "https://raw.githubusercontent.com/tukaani-project/xz/v5.8.5/COPYING.0BSD",
     "sha256": "0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1"
   },
   "GCC-GPL-3.0.txt": {

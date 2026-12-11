@@ -3,6 +3,7 @@ package ui
 import (
 	"image/color"
 	"path/filepath"
+	"runtime"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -22,6 +23,7 @@ type rockstarLauncher struct {
 	edition, notice                           *widget.Label
 	createCopy, openCopy, download, importZIP *appwidget.Button
 	manage                                    *appwidget.Button
+	crossOverLauncher                         *appwidget.Button
 }
 
 func (w *Window) buildRGLGameControls() {
@@ -51,6 +53,11 @@ func (w *Window) buildRGLGameControls() {
 	minimum.SetMinSize(fyne.NewSize(136, 44))
 	view.primary = container.NewThemeOverride(container.NewStack(minimum, view.createCopy, view.download, w.playRGL), primaryTheme)
 	actions := container.NewHBox(view.primary, view.importZIP, view.openCopy)
+	view.crossOverLauncher = w.newCrossOverLauncherButton()
+	if view.crossOverLauncher != nil {
+		actions.Add(view.crossOverLauncher)
+		w.controls = append(w.controls, view.crossOverLauncher)
+	}
 
 	title := widget.NewLabelWithStyle("Grand Theft Auto:\nSan Andreas", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	title.SizeName = theme.SizeNameHeadingText
@@ -99,14 +106,18 @@ func (w *Window) refreshRGLGameControls(show bool) {
 	complete := w.downgradeComplete()
 	needPatches := w.patchDir == "" || w.rglNeedsCopy && !w.rglPatchSupport
 	showCreate := launcher && !complete && !needPatches && len(w.rows) > 0 && (!w.rglNeedsCopy || w.rglPatchSupport)
+	showPlay := launcher && complete
 
 	setVisible(view.root, launcher)
 	setVisible(w.rglManage, manage)
 	setVisible(view.createCopy, showCreate)
-	setVisible(w.playRGL, launcher && complete)
+	setVisible(w.playRGL, showPlay)
+	if view.crossOverLauncher != nil {
+		setVisible(view.crossOverLauncher, showPlay)
+	}
 	setVisible(view.download, launcher && needPatches)
 	setVisible(view.importZIP, launcher && needPatches)
-	setVisible(view.primary, showCreate || launcher && (complete || needPatches))
+	setVisible(view.primary, showCreate || showPlay || launcher && needPatches)
 	setVisible(view.openCopy, launcher && w.rglNeedsCopy)
 	if w.downgrade.Disabled() {
 		view.createCopy.Disable()
@@ -127,7 +138,7 @@ func (w *Window) refreshRGLGameControls(show bool) {
 			view.createCopy.SetText("Repair moddable copy")
 		}
 		view.notice.SetText(w.hubReadiness.Text)
-		setVisible(view.notice, !complete && !w.busy)
+		setVisible(view.notice, (!complete || runtime.GOOS == "darwin") && !w.busy)
 		view.root.Refresh()
 	}
 	prefix := ""

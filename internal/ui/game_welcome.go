@@ -179,11 +179,11 @@ func (view *gameWelcome) refresh(w *Window) {
 			view.patchState.SetText("Checking for existing patch files…")
 			view.folderState.Show()
 			if candidate == "" {
-				view.folderState.SetText("Looking for a Steam installation…")
+				view.folderState.SetText("Looking for GTA San Andreas…")
 			} else {
 				view.folderState.SetText("Saved folder — waiting for identification")
 			}
-			view.hint.SetText("Looking for your Steam installation and existing patch files.")
+			view.hint.SetText("Looking for game installations and existing patch files.")
 		case setupIdentifying:
 			view.folderState.SetText("Identifying the game executable…")
 			view.hint.SetText("Checking the selected folder. This does not downgrade the game.")

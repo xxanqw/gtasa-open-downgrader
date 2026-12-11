@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -97,6 +98,12 @@ func TestPrepareChecksDigestAndPreservesRunningBinary(t *testing.T) {
 	}
 	a.Digest = fmt.Sprintf("sha256:%x", sha256.Sum256(body))
 	staged, e := Prepare(context.Background(), download.New(), a, target, nil)
+	if runtime.GOOS == "darwin" {
+		if e == nil || !strings.Contains(e.Error(), "replacing the application bundle") || staged != "" {
+			t.Fatal("macOS allowed staging an executable-only update")
+		}
+		return
+	}
 	if e != nil {
 		t.Fatal(e)
 	}

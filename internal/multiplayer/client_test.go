@@ -140,7 +140,7 @@ func TestOpenMPPortableDetectionAndUninstall(t *testing.T) {
 			name = "with legacy installation"
 		}
 		t.Run(name, func(t *testing.T) {
-			environment := Environment{GameDir: t.TempDir(), LocalAppData: t.TempDir(), OpenMPProton: true}
+			environment := Environment{GameDir: t.TempDir(), LocalAppData: t.TempDir(), PortableOpenMP: true}
 			launcher := filepath.Join(environment.LocalAppData, "mp.open.launcher", "gtasa-downgrader", "omp-launcher.exe")
 			managedSAMP := filepath.Join(filepath.Dir(launcher), "samp", "0.3.7-R5", "samp.dll")
 			plugin := filepath.Join(environment.LocalAppData, "mp.open.launcher", "omp", "omp-client.dll")
@@ -167,7 +167,7 @@ func TestOpenMPPortableDetectionAndUninstall(t *testing.T) {
 				t.Fatalf("managed SA-MP path = %q, %v", path, err)
 			}
 			native := environment
-			native.OpenMPProton = false
+			native.PortableOpenMP = false
 			client, _ = Find(Detect(native), ClientOpenMP)
 			if client.Portable || client.Installed != withLegacy {
 				t.Fatalf("unexpected native detection: %+v", client)
@@ -195,7 +195,7 @@ func TestOpenMPPortableDetectionAndUninstall(t *testing.T) {
 }
 
 func TestOpenMPPortableInstallRejectsUnverifiedLauncher(t *testing.T) {
-	environment := Environment{GameDir: t.TempDir(), LocalAppData: t.TempDir(), OpenMPProton: true}
+	environment := Environment{GameDir: t.TempDir(), LocalAppData: t.TempDir(), PortableOpenMP: true}
 	launcher := filepath.Join(t.TempDir(), "omp-launcher.exe")
 	file(t, launcher)
 	err := InstallOpenMPPortable(context.Background(), environment, launcher, "", "")
@@ -208,6 +208,11 @@ func TestOpenMPPortableInstallRejectsUnverifiedLauncher(t *testing.T) {
 }
 
 func TestMTAPlatformSupport(t *testing.T) {
+	for _, id := range []ClientID{ClientSAMP, ClientOpenMP, ClientMTA} {
+		if supported, reason := LaunchSupport(id, "darwin", false); !supported || reason != "" {
+			t.Fatalf("macOS %s support = %t, %q", id, supported, reason)
+		}
+	}
 	if supported, _ := LaunchSupport(ClientMTA, "linux", false); !supported {
 		t.Fatal("MTA must remain available on the Linux host")
 	}
@@ -238,7 +243,7 @@ func TestRunnersUseInjectedExecution(t *testing.T) {
 		t.Fatalf("direct = %#v, want %#v", direct, want)
 	}
 	proton := &fakeProton{}
-	if err := (ProtonRunner{Context: proton}).Run(context.Background(), installer, "/test"); err != nil {
+	if err := (WineRunner{Context: proton}).Run(context.Background(), installer, "/test"); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(proton.call, []string{installer, "/test"}) {
@@ -253,7 +258,7 @@ func TestInstallerPreparationProvidesAccessibleGamePath(t *testing.T) {
 		t.Fatalf("SA-MP arguments = %#v, %v", arguments, err)
 	}
 	prepared := false
-	runner := ProtonRunner{Context: &fakeProton{}, PrepareFunc: func(_ context.Context, id ClientID, got Environment) error {
+	runner := WineRunner{Context: &fakeProton{}, PrepareFunc: func(_ context.Context, id ClientID, got Environment) error {
 		prepared = id == ClientMTA && got.WindowsGameDir == environment.WindowsGameDir
 		return nil
 	}}

@@ -27,7 +27,9 @@ func (w *Window) showMTAManagerVersion(environment multiplayer.Environment, runn
 		return
 	}
 	launcherName, useLabel, activeLabel := "Steam launcher", "Use in Steam…", "Active in Steam"
-	if w.rglGame {
+	if runtime.GOOS == "darwin" {
+		launcherName, useLabel, activeLabel = "downgrader", "Use version…", "Active version"
+	} else if w.rglGame {
 		launcherName, useLabel, activeLabel = "mode chooser", "Use in mode chooser…", "Active version"
 	}
 	canChange := w.modTableReady() && w.scanPath == environment.GameDir
@@ -294,7 +296,9 @@ func (w *Window) chooseMTAVersion(environment multiplayer.Environment, version s
 		return
 	}
 	text := "Use installed MTA " + version + " when choosing MTA in the Steam launcher? Only the version is saved; server, nickname and password are not stored. Other installations and client settings are retained."
-	if w.rglGame {
+	if runtime.GOOS == "darwin" {
+		text = "Use MTA " + version + " when you choose Play in Multiplayer for this copy?"
+	} else if w.rglGame {
 		text = "Use MTA " + version + " when launching MTA from the mode chooser for this copy?"
 	}
 	if version == "1.7" {
@@ -325,7 +329,7 @@ func (w *Window) removeMTAVersion(environment multiplayer.Environment, runner mu
 			w.error(err)
 			return
 		}
-		w.run("Uninstalling MTA "+version, func(ctx context.Context) error {
+		w.runClient("Uninstalling MTA "+version, func(ctx context.Context) error {
 			if err := platform.RequireGameClosed(); err != nil {
 				return err
 			}

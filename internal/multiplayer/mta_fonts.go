@@ -47,10 +47,10 @@ func caseChild(root, name string) (string, error) {
 }
 func mtaFontDirectory(environment Environment) (string, error) {
 	if environment.PrefixDriveC == "" {
-		return "", fmt.Errorf("MTA font setup requires the detected Proton prefix")
+		return "", fmt.Errorf("MTA font setup requires the detected Wine prefix")
 	}
 	if st, err := os.Stat(environment.PrefixDriveC); err != nil || !st.IsDir() {
-		return "", fmt.Errorf("MTA Proton drive_c is missing")
+		return "", fmt.Errorf("MTA Wine drive_c is missing")
 	}
 	windows, err := caseChild(environment.PrefixDriveC, "windows")
 	if err != nil {

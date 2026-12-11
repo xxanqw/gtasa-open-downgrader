@@ -22,6 +22,10 @@ func CurrentInstallation() Installation {
 
 func inspectInstallation(executable, appDir, image string) Installation {
 	install := Installation{Path: executable}
+	if runtime.GOOS == "darwin" {
+		install.UpdateInstructions = "Update by replacing the application bundle with a newer macOS build."
+		return install
+	}
 	manager := detectPackageManager(executable)
 	if manager == nil {
 		if target := appImageTarget(executable, appDir, image); target != "" {
@@ -134,6 +138,9 @@ func detectPackageManagerForOS(system, target string) *packageManager {
 }
 
 func checkSelfUpdateAllowed(target string) error {
+	if runtime.GOOS == "darwin" {
+		return fmt.Errorf("update macOS by replacing the application bundle")
+	}
 	if manager := detectPackageManager(target); manager != nil {
 		return fmt.Errorf("self-update is disabled for the %s package", manager.name)
 	}

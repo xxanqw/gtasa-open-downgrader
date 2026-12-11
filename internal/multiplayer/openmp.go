@@ -125,7 +125,7 @@ func validateOpenMPSAMPRoot(root string) error {
 // open.mp CLI reads its plugin from a fixed path under Local AppData.
 func InstallOpenMPPortable(ctx context.Context, environment Environment, launcher, plugin, archive string) error {
 	if environment.LocalAppData == "" {
-		return fmt.Errorf("the GTA Proton prefix is unavailable")
+		return fmt.Errorf("the GTA Wine prefix is unavailable")
 	}
 	if err := verifyOpenMPAsset(ctx, launcher, openMPPortableSHA256); err != nil {
 		return fmt.Errorf("validate open.mp portable launcher: %w", err)
@@ -211,7 +211,7 @@ func uninstallOpenMPPortable(ctx context.Context, environment Environment) error
 	if err != nil {
 		return err
 	}
-	environment.OpenMPProton = false
+	environment.PortableOpenMP = false
 	legacy, _ := Find(Detect(environment), ClientOpenMP)
 	// An older installation can still use the plugin at this shared path.
 	if !legacy.Installed {

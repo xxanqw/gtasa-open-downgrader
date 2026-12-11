@@ -1,4 +1,5 @@
-package main
+// Package openmpbrowser presents the shared open.mp server list and direct connection form.
+package openmpbrowser
 
 import (
 	"context"
@@ -12,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
+	"github.com/xxanqw/gtasa-open-downgrader/internal/assets"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/multiplayer"
 	"github.com/xxanqw/gtasa-open-downgrader/internal/openmpapi"
 	appwidget "github.com/xxanqw/gtasa-open-downgrader/internal/uiwidget"
@@ -20,8 +22,9 @@ import (
 type serverLister interface {
 	List(context.Context) ([]openmpapi.Server, error)
 }
-type serverBrowser struct {
-	ui                               *launcherWindow
+type Browser struct {
+	app                              fyne.App
+	gameDir                          string
 	client                           serverLister
 	window                           fyne.Window
 	all, visible                     []openmpapi.Server
@@ -42,9 +45,9 @@ type serverBrowser struct {
 	fetchedAt                        string
 }
 
-func newServerBrowser(ui *launcherWindow) *serverBrowser {
-	b := &serverBrowser{ui: ui, client: openmpapi.New(), favorites: make(map[string]bool), versionIDs: make(map[string]string)}
-	prefs := ui.app.Preferences()
+func Show(app fyne.App, gameDir string, busy func() bool, connect func(multiplayer.OpenMPConnection)) *Browser {
+	b := &Browser{app: app, gameDir: gameDir, client: openmpapi.New(), favorites: make(map[string]bool), versionIDs: make(map[string]string)}
+	prefs := app.Preferences()
 	for _, address := range prefs.StringList("openmp-favorites") {
 		if len(b.favorites) < 1000 {
 			b.favorites[address] = true
@@ -56,7 +59,9 @@ func newServerBrowser(ui *launcherWindow) *serverBrowser {
 	}
 	b.status = widget.NewLabel("Cached API index | direct connection works offline")
 	b.status.Truncation = fyne.TextTruncateEllipsis
-	b.details = detailLabel("Select a server to inspect its API-reported information and rules.\n\nNo live ping or player roster is supplied by this index.")
+	b.details = widget.NewLabel("Select a server to inspect its API-reported information and rules.\n\nNo live ping or player roster is supplied by this index.")
+	b.details.Selectable = true
+	b.details.Wrapping = fyne.TextWrapWord
 	b.search = widget.NewEntry()
 	b.search.SetPlaceHolder("Search name, address, mode or language")
 	b.filter = widget.NewSelect([]string{"All servers", "With players", "Not full", "open.mp only", "Favorites"}, func(string) { b.applyFilter() })
@@ -67,7 +72,7 @@ func newServerBrowser(ui *launcherWindow) *serverBrowser {
 	b.refresh = appwidget.NewButton("Refresh", func() { b.fetch() })
 	b.copy = appwidget.NewButton("Copy address", func() {
 		if b.selected != "" {
-			ui.app.Clipboard().SetContent(b.selected)
+			app.Clipboard().SetContent(b.selected)
 		}
 	})
 	b.copy.Disable()
@@ -171,11 +176,11 @@ func newServerBrowser(ui *launcherWindow) *serverBrowser {
 	b.version = widget.NewSelect(names, func(string) { b.updateConnect() })
 	b.version.SetSelected(selectedName)
 	b.connect = appwidget.NewButton("Connect", func() {
-		if b.closed || ui.busy {
+		if b.closed || busy() {
 			return
 		}
 		connection := b.connection()
-		if _, err := connection.Arguments(ui.gameDir); err != nil {
+		if _, err := connection.Arguments(gameDir); err != nil {
 			appwidget.ShowError(b.window, err)
 			return
 		}
@@ -183,55 +188,56 @@ func newServerBrowser(ui *launcherWindow) *serverBrowser {
 		prefs.SetString("openmp-port", strings.TrimSpace(connection.Port))
 		prefs.SetString("openmp-nickname", strings.TrimSpace(connection.Nickname))
 		prefs.SetString("openmp-client-version", connection.ClientVersion)
-		b.close()
-		ui.launch(func(ctx context.Context) error { return ui.actions.openMP(ctx, connection) })
+		b.Close()
+		connect(connection)
 	})
 	b.connect.Importance = widget.HighImportance
 	for _, entry := range []*widget.Entry{b.host, b.port, b.nickname, b.password} {
 		entry.OnChanged = func(string) { b.updateConnect() }
 	}
 	b.host.Validator = func(value string) error {
-		_, err := (multiplayer.OpenMPConnection{Host: value, Port: "7777", Nickname: "Player"}).Arguments(ui.gameDir)
+		_, err := (multiplayer.OpenMPConnection{Host: value, Port: "7777", Nickname: "Player"}).Arguments(gameDir)
 		return err
 	}
 	b.port.Validator = func(value string) error {
-		_, err := (multiplayer.OpenMPConnection{Host: "example.com", Port: value, Nickname: "Player"}).Arguments(ui.gameDir)
+		_, err := (multiplayer.OpenMPConnection{Host: "example.com", Port: value, Nickname: "Player"}).Arguments(gameDir)
 		return err
 	}
 	b.nickname.Validator = func(value string) error {
-		_, err := (multiplayer.OpenMPConnection{Host: "example.com", Port: "7777", Nickname: value}).Arguments(ui.gameDir)
+		_, err := (multiplayer.OpenMPConnection{Host: "example.com", Port: "7777", Nickname: value}).Arguments(gameDir)
 		return err
 	}
 	b.applyFilter()
 	b.updateConnect()
+	b.show()
 	return b
 }
-func (b *serverBrowser) connection() multiplayer.OpenMPConnection {
+func (b *Browser) connection() multiplayer.OpenMPConnection {
 	return multiplayer.OpenMPConnection{Host: b.host.Text, Port: b.port.Text, Nickname: b.nickname.Text, Password: b.password.Text, ClientVersion: b.versionIDs[b.version.Selected]}
 }
-func (b *serverBrowser) updateConnect() {
+func (b *Browser) updateConnect() {
 	if b.connect == nil {
 		return
 	}
-	if _, err := b.connection().Arguments(b.ui.gameDir); err == nil && !b.closed {
+	if _, err := b.connection().Arguments(b.gameDir); err == nil && !b.closed {
 		b.connect.Enable()
 	} else {
 		b.connect.Disable()
 	}
 }
-func (b *serverBrowser) show() {
-	toolbar := container.NewVBox(container.NewBorder(nil, nil, nil, b.refresh, launcherInput(b.search)), container.NewHBox(launcherInput(b.filter), launcherInput(b.ordering)))
+func (b *Browser) show() {
+	toolbar := container.NewVBox(container.NewBorder(nil, nil, nil, b.refresh, input(b.search)), container.NewHBox(input(b.filter), input(b.ordering)))
 	details := container.NewBorder(nil, container.NewHBox(b.copy, b.favorite), nil, nil, container.NewVScroll(b.details))
 	split := container.NewHSplit(container.New(&serverTableLayout{table: b.table}, b.table), details)
 	split.Offset = 0.66
 	form := widget.NewForm(
-		widget.NewFormItem("Server", launcherInput(b.host)), widget.NewFormItem("Port", launcherInput(b.port)),
-		widget.NewFormItem("Nickname", launcherInput(b.nickname)), widget.NewFormItem("Password", launcherInput(b.password)), widget.NewFormItem("SA-MP client", launcherInput(b.version)),
+		widget.NewFormItem("Server", input(b.host)), widget.NewFormItem("Port", input(b.port)),
+		widget.NewFormItem("Nickname", input(b.nickname)), widget.NewFormItem("Password", input(b.password)), widget.NewFormItem("SA-MP client", input(b.version)),
 	)
-	footer := container.NewVBox(widget.NewSeparator(), widget.NewLabelWithStyle("Direct connection", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), form, container.NewHBox(layout.NewSpacer(), appwidget.NewButton("Close", func() { b.close() }), b.connect), b.status)
+	footer := container.NewVBox(widget.NewSeparator(), widget.NewLabelWithStyle("Direct connection", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), form, container.NewHBox(layout.NewSpacer(), appwidget.NewButton("Close", func() { b.Close() }), b.connect), b.status)
 	body := container.NewBorder(toolbar, footer, nil, nil, split)
-	b.window = b.ui.app.NewWindow("open.mp servers")
-	b.window.SetIcon(clientArtwork(multiplayer.ClientOpenMP).Resource)
+	b.window = b.app.NewWindow("open.mp servers")
+	b.window.SetIcon(fyne.NewStaticResource("openmp.png", assets.OpenMPClientIcon))
 	b.window.SetContent(container.NewPadded(body))
 	b.window.SetOnClosed(func() { appwidget.DismissModals(b.window); b.stop() })
 	b.window.Resize(fyne.NewSize(980, 720))
@@ -239,8 +245,10 @@ func (b *serverBrowser) show() {
 	b.window.Show()
 	b.fetch()
 }
-func (b *serverBrowser) close() {
-	if b.closed {
+func (b *Browser) Open() bool { return b != nil && !b.closed }
+
+func (b *Browser) Close() {
+	if !b.Open() {
 		return
 	}
 	b.stop()
@@ -248,7 +256,7 @@ func (b *serverBrowser) close() {
 		b.window.Close()
 	}
 }
-func (b *serverBrowser) stop() {
+func (b *Browser) stop() {
 	if b.closed {
 		return
 	}
@@ -259,7 +267,7 @@ func (b *serverBrowser) stop() {
 	}
 	b.password.SetText("")
 }
-func (b *serverBrowser) fetch() {
+func (b *Browser) fetch() {
 	if b.closed || b.loading {
 		return
 	}
@@ -277,7 +285,7 @@ func (b *serverBrowser) fetch() {
 	generation := b.generation
 	go func() {
 		servers, err := b.client.List(ctx)
-		b.ui.dispatch(func() {
+		fyne.Do(func() {
 			if b.closed || generation != b.generation {
 				return
 			}
@@ -291,14 +299,14 @@ func (b *serverBrowser) fetch() {
 			}
 			b.all = servers
 			b.fetchedAt = time.Now().Format("2006-01-02 15:04:05")
-			b.ui.app.Preferences().SetString("openmp-server-cache", openmpapi.Encode(servers))
-			b.ui.app.Preferences().SetString("openmp-server-cache-time", b.fetchedAt)
+			b.app.Preferences().SetString("openmp-server-cache", openmpapi.Encode(servers))
+			b.app.Preferences().SetString("openmp-server-cache-time", b.fetchedAt)
 			b.applyFilter()
 			b.updateDetails()
 		})
 	}()
 }
-func (b *serverBrowser) applyFilter() {
+func (b *Browser) applyFilter() {
 	// Select callbacks can fire while controls are still being constructed.
 	if b.table == nil || b.filter == nil || b.ordering == nil || b.search == nil {
 		return
@@ -348,7 +356,7 @@ func filterServers(servers []openmpapi.Server, query, filter, ordering string, f
 	})
 	return result
 }
-func (b *serverBrowser) updateDetails() {
+func (b *Browser) updateDetails() {
 	for _, s := range b.all {
 		if s.Core.Address != b.selected {
 			continue
@@ -381,4 +389,9 @@ func (b *serverBrowser) updateDetails() {
 		}
 		return
 	}
+}
+
+// Keep focus styling scoped to inputs.
+func input(object fyne.CanvasObject) fyne.CanvasObject {
+	return container.NewThemeOverride(object, appwidget.InputTheme{Theme: fyne.CurrentApp().Settings().Theme()})
 }

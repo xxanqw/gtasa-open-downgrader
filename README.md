@@ -1,6 +1,6 @@
 # GTA SA Open Downgrader
 
-Downgrade GTA San Andreas, install community fixes, and manage multiplayer clients on Windows and Linux.
+Downgrade classic GTA San Andreas files on Windows, Linux, and macOS. Install community fixes and manage multiplayer clients on all three platforms.
 
 [![Woodpecker CI pipeline status](https://ci.xxanqw.me/api/badges/1/status.svg?branch=main)](https://ci.xxanqw.me/repos/1/branches/main)
 [![Latest stable release](https://img.shields.io/github/v/release/xxanqw/gtasa-open-downgrader?filter=v%2A&sort=semver&label=Latest%20release)](https://github.com/xxanqw/gtasa-open-downgrader/releases/latest)
@@ -39,6 +39,8 @@ Offline builds include patches. Mods, multiplayer clients, and updates still nee
 
 On Linux, make the AppImage executable before opening it. If FUSE is unavailable, run it with `--appimage-extract-and-run`.
 
+The macOS Universal 2 app builds from source for macOS 15.0 Sequoia or later. It finds classic San Andreas installations registered by Rockstar Games Launcher in CrossOver. After downgrading, play the Rockstar copy in CrossOver or save a launcher that appears in CrossOver. You can also choose a writable PC game folder containing `gta_sa.exe` or `gta-sa.exe`. The Multiplayer tab runs SA-MP, open.mp and MTA in a selected CrossOver bottle. Steam/Proton launch options are available on Linux. Mods and the 4GB patch target the Windows game. [macOS build instructions](docs/development.md#macos)
+
 ## Quick start
 
 1. Close GTA and back up your saves and customized files.
@@ -51,11 +53,11 @@ Choose **Review downgrade**, confirm the changes, and wait for verification. The
 
 ### Rockstar Games Launcher
 
-Starting with v0.3.3, choose **Create moddable copy** and review the destination. After verification, launch the copy with **Play GTA**. Keep the original folder for Rockstar Games Launcher, where a required update can replace downgraded files. [Rockstar setup and Wine prefixes](docs/usage.md#rockstar-games-launcher)
+Starting with v0.3.3, choose **Create moddable copy** and review the destination. After verification, use **Play GTA** on Windows or Linux. Keep the original folder for Rockstar Games Launcher, where a required update can replace downgraded files. [Rockstar setup and Wine prefixes](docs/usage.md#rockstar-games-launcher)
 
 ### Mods and multiplayer
 
-Once verification finishes, open **Mods** or **Multiplayer**. ShareMods downloads require confirmation in your browser. Multiplayer support on Linux is experimental. [Mods guide](docs/usage.md#mods) · [Multiplayer and Steam Deck guide](docs/usage.md#multiplayer-and-steam-deck) · [Steam launcher v5 (`gta-sa.exe`)](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/launcher-5/gta-sa.exe)
+Once verification finishes, open **Mods** or **Multiplayer**. ShareMods downloads require confirmation in your browser. Multiplayer support on Linux and macOS is experimental. [Mods guide](docs/usage.md#mods) · [Multiplayer and Steam Deck guide](docs/usage.md#multiplayer-and-steam-deck) · [Steam launcher v5 (`gta-sa.exe`)](https://github.com/xxanqw/gtasa-open-downgrader/releases/download/launcher-5/gta-sa.exe)
 
 ## Package managers
 

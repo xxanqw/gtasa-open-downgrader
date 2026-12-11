@@ -229,9 +229,14 @@ func TestOpenMPUsesCommandLineConnection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	localAppData := t.TempDir()
-	t.Setenv("XDG_CACHE_HOME", localAppData)
-	t.Setenv("LOCALAPPDATA", localAppData)
+	cache := t.TempDir()
+	t.Setenv("HOME", cache)
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("LOCALAPPDATA", cache)
+	localAppData, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
 	clientDir := filepath.Join(localAppData, "mp.open.launcher", "gtasa-downgrader")
 	client := filepath.Join(clientDir, "omp-launcher.exe")
 	support := filepath.Join(localAppData, "mp.open.launcher", "omp", "omp-client.dll")
@@ -325,6 +330,32 @@ func TestOpenMPUsesCommandLineConnection(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "SilentPatchSA.asi")); !os.IsNotExist(err) {
 		t.Fatalf("temporary SilentPatch file remained after open.mp launch: %v", err)
 	}
+
+	t.Run("native runner maps only the Windows command line", func(t *testing.T) {
+		t.Setenv("STEAM_COMPAT_DATA_PATH", "")
+		env := multiplayer.Environment{
+			GameDir: root, WindowsGameDir: `Y:\GTA San Andreas`,
+			LocalAppData: localAppData, PortableOpenMP: true,
+		}
+		var invocation []string
+		runner := multiplayer.DirectRunner{Executor: multiplayer.CommandExecutorFunc(func(_ context.Context, dir, exe string, args ...string) error {
+			invocation = append([]string{dir, exe}, args...)
+			return errors.New("client exited")
+		})}
+		guardCalls := 0
+		launcher := NewWithRunner(env, runner, func() error { guardCalls++; return nil })
+		launcher.waitForGameProcess = func(context.Context, gameProcessSet, <-chan struct{}) (bool, error) { return false, nil }
+		if err := launcher.OpenMP(context.Background(), connection); err == nil {
+			t.Fatal("missing client error")
+		}
+		expected := []string{clientDir, client, "-h", "server.example", "-p", "7777", "-n", "Player", "-g", env.WindowsGameDir, "-P", "secret"}
+		if guardCalls < 2 || !reflect.DeepEqual(invocation, expected) {
+			t.Fatalf("guard calls = %d, command = %#v", guardCalls, invocation)
+		}
+		if data, err := os.ReadFile(filepath.Join(root, "samp.dll")); err != nil || string(data) != "MZoriginal" {
+			t.Fatalf("samp.dll after failure = %q, %v", data, err)
+		}
+	})
 }
 
 func TestSinglePlayerRecoversInterruptedMultiplayerOverlay(t *testing.T) {
